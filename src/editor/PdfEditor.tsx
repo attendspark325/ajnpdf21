@@ -10,13 +10,13 @@
  * - scanned pages that were recognized get an invisible text layer on export.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PDFDocument, PDFName, PDFString, concatTransformationMatrix, degrees, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
+import { LineCapStyle, PDFDocument, PDFHexString, PDFName, PDFString, concatTransformationMatrix, degrees, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, ChevronUp, Circle, Copy,
   Download, Eraser, FileText, Highlighter, ImagePlus, Italic, Layers3, Link2, Loader2,
   MousePointer2, PenTool, Plus, Redo2, RotateCcw, RotateCw, Save, ScanText, Table2,
   Search, ShieldCheck, Square, Trash2, Type, Underline, Undo2, UploadCloud, X, ZoomIn, ZoomOut,
-  ArrowDownToLine, ArrowUpToLine, Crop, FlipHorizontal2, FlipVertical2, MoreHorizontal, SlidersHorizontal, Sparkles, Strikethrough, Wand2,
+  ArrowDownToLine, ArrowUpToLine, Crop, FilePlus2, FileUp, PenLine, ScanLine, StickyNote, FlipHorizontal2, FlipVertical2, MoreHorizontal, SlidersHorizontal, Sparkles, Strikethrough, Wand2,
 } from "lucide-react";
 import { downloadBlob, getPdfJs } from "../utils/pdfEngine";
 import { trackToolRun } from "../utils/analytics";
@@ -46,7 +46,7 @@ const ensurePdfJs = async () => {
   return pdfjsLib;
 };
 
-type Mode = "select" | "text" | "whiteout" | "highlight" | "rect" | "ellipse" | "redact" | "link";
+type Mode = "select" | "text" | "whiteout" | "highlight" | "rect" | "ellipse" | "redact" | "link" | "draw" | "note" | "ocrRegion";
 type TextAlign = "left" | "center" | "right";
 type FontMatch = "exact" | "family" | "fallback" | "ocr";
 type TextRenderMode = "vector" | "visual-match";
@@ -113,7 +113,67 @@ type LinkObject = BaseObject & {
   url: string;
 };
 
-type EditorObject = TextObject | RectObject | ImageObject | LinkObject;
+/** Freehand stroke; points are x,y pairs normalized to the box (0..1, y up). */
+type InkObject = BaseObject & {
+  type: "ink";
+  points: number[];
+  stroke: string;
+  strokeWidth: number;
+};
+
+/** Sticky-note comment, saved as a real PDF comment (Text annotation). */
+type NoteObject = BaseObject & {
+  type: "note";
+  text: string;
+  color: string;
+};
+
+type EditorObject = TextObject | RectObject | ImageObject | LinkObject | InkObject | NoteObject;
+
+const NOTE_SIZE = 22;
+
+/**
+ * Text lines make the row ink profile spiky (lines, then gaps) while the column
+ * profile stays smooth. When the columns are spikier, the text runs sideways.
+ */
+const textLooksSideways = (canvas: HTMLCanvasElement) => {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx || canvas.width < 20 || canvas.height < 20) return false;
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const rows = new Float64Array(height);
+  const cols = new Float64Array(width);
+  let ink = 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      if ((data[i] + data[i + 1] + data[i + 2]) / 3 < 160) { rows[y] += 1; cols[x] += 1; ink += 1; }
+    }
+  }
+  if (ink / (width * height) < 0.003) return false;
+  const variation = (profile: Float64Array) => {
+    const trimmed = profile.subarray(Math.floor(profile.length / 20), profile.length - Math.floor(profile.length / 20));
+    const mean = trimmed.reduce((sum, value) => sum + value, 0) / Math.max(1, trimmed.length);
+    const variance = trimmed.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, trimmed.length);
+    return Math.sqrt(variance) / Math.max(mean, 1e-6);
+  };
+  return variation(cols) > variation(rows) * 1.3;
+};
+
+/** Smooth SVG path through normalized ink points, in a w×h box (y down). */
+const inkPath = (points: number[], width: number, height: number) => {
+  const xy = (index: number) => [points[index] * width, (1 - points[index + 1]) * height] as const;
+  if (points.length < 2) return "";
+  const [x0, y0] = xy(0);
+  if (points.length < 4) return `M ${x0.toFixed(2)} ${y0.toFixed(2)} l 0.01 0`;
+  let d = `M ${x0.toFixed(2)} ${y0.toFixed(2)}`;
+  for (let index = 2; index < points.length - 2; index += 2) {
+    const [cx, cy] = xy(index);
+    const [nx, ny] = xy(index + 2);
+    d += ` Q ${cx.toFixed(2)} ${cy.toFixed(2)} ${((cx + nx) / 2).toFixed(2)} ${((cy + ny) / 2).toFixed(2)}`;
+  }
+  const [lx, ly] = xy(points.length - 2);
+  return `${d} L ${lx.toFixed(2)} ${ly.toFixed(2)}`;
+};
 
 type TextHit = {
   id: string;
@@ -654,6 +714,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const uploadAttemptRef = useRef(0);
   const loadingTaskRef = useRef<any>(null);
   const analysedPdfRef = useRef<any>(null);
+  const insertingPagesRef = useRef(false);
+  const insertPdfInputRef = useRef<HTMLInputElement>(null);
   const textMeasureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const textEditStartRef = useRef<{ id: string; text: string; width: number; height: number; fontSize: number; horizontalScale: number } | null>(null);
 
@@ -695,6 +757,10 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const [restoreRecord, setRestoreRecord] = useState<RestoreRecord | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [dragDraft, setDragDraft] = useState<{ startX: number; startY: number; x: number; y: number } | null>(null);
+  const [inkDraft, setInkDraft] = useState<number[] | null>(null);
+  const [sidewaysSources, setSidewaysSources] = useState<Record<number, boolean>>({});
+  const [penColor, setPenColor] = useState("#1d4ed8");
+  const [penWidth, setPenWidth] = useState(2);
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
   const [ocrLanguage, setOcrLanguage] = useState<OcrLanguage>("eng");
   const [ocrGranularity, setOcrGranularity] = useState<OcrGranularity>("word");
@@ -1914,7 +1980,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     setStatus("OCR stopped — you can retry the current page.");
   }, []);
 
-  const runOcrForSources = useCallback(async (sourceIndexes: number[], automatic = false, granularityOverride?: OcrGranularity) => {
+  const runOcrForSources = useCallback(async (sourceIndexes: number[], automatic = false, granularityOverride?: OcrGranularity, region?: { x: number; y: number; width: number; height: number }) => {
     const pdf = pdfRef.current;
     if (!pdf || ocrRunRef.current) return {} as Record<number, TextHit[]>;
     const requestedSources = [...new Set(sourceIndexes)].filter((sourceIndex) => Number.isInteger(sourceIndex) && sourceIndex >= 0 && sourceIndex < pdf.numPages);
@@ -1971,6 +2037,23 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
             25000,
             `Page ${sourceIndex + 1} could not be prepared for OCR within 25 seconds.`,
           );
+          if (region) {
+            // Area OCR: blank everything outside the chosen box; coordinates stay page-based.
+            const ctx = raster.canvas.getContext("2d");
+            if (ctx) {
+              const left = Math.max(0, region.x * raster.scale);
+              const top = Math.max(0, (raster.height - region.y - region.height) * raster.scale);
+              const right = Math.min(raster.canvas.width, (region.x + region.width) * raster.scale);
+              const bottom = Math.min(raster.canvas.height, (raster.height - region.y) * raster.scale);
+              ctx.save();
+              ctx.fillStyle = "#ffffff";
+              ctx.beginPath();
+              ctx.rect(0, 0, raster.canvas.width, raster.canvas.height);
+              ctx.rect(left, top, right - left, bottom - top);
+              ctx.fill("evenodd");
+              ctx.restore();
+            }
+          }
           const contrastCanvas = prepareOcrCanvas(raster, "contrast");
           const binaryCanvas = prepareOcrCanvas(raster, "binary");
           const contentCrop = buildOcrContentCrop(contrastCanvas, binaryCanvas, raster);
@@ -2048,8 +2131,9 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           setTextHits((current) => {
             // Force-OCR must work even when a scanned PDF carries a small/hidden native text layer.
             // Keep genuine native PDF hits and replace only the previous OCR layer.
-            const nativeHits = (current[sourceIndex] ?? []).filter((hit) => !hit.ocr);
-            return { ...current, [sourceIndex]: [...nativeHits, ...hits] };
+            const inRegion = (hit: TextHit) => region ? hit.x + hit.width / 2 >= region.x && hit.x + hit.width / 2 <= region.x + region.width && hit.y + hit.height / 2 >= region.y && hit.y + hit.height / 2 <= region.y + region.height : true;
+            const kept = (current[sourceIndex] ?? []).filter((hit) => !hit.ocr || !inRegion(hit));
+            return { ...current, [sourceIndex]: [...kept, ...hits.filter(inRegion)] };
           });
           await new Promise((resolve) => window.setTimeout(resolve, 0));
         }
@@ -2100,13 +2184,24 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     await runOcrForSources(uniqueSourceIndexes, false, ocrGranularity);
   }, [ocrBusy, ocrGranularity, runOcrForSources, uniqueSourceIndexes]);
 
-  const extractPageModel = useCallback(async (pdf: any) => {
+  const checkSideways = useCallback(async (sourceIndex: number) => {
+    try {
+      const sample = await renderPageSample(sourceIndex, 0.5);
+      const sideways = textLooksSideways(sample.canvas);
+      setSidewaysSources((current) => ({ ...current, [sourceIndex]: sideways }));
+      return sideways;
+    } catch {
+      return false;
+    }
+  }, [renderPageSample]);
+
+  const extractPageModel = useCallback(async (pdf: any, startIndex = 0) => {
     const hitMap: Record<number, TextHit[]> = {};
     const imageMap: Record<number, ImageHit[]> = {};
     const thumbMap: Record<number, string> = {};
     const ocrCandidatePages: number[] = [];
     const warnings: string[] = [];
-    for (let sourceIndex = 0; sourceIndex < pdf.numPages; sourceIndex += 1) {
+    for (let sourceIndex = startIndex; sourceIndex < pdf.numPages; sourceIndex += 1) {
       if (pdfRef.current !== pdf) return { ocrCandidatePages: [], warnings: [], textlessPages: [] as number[] };
       let page: any = null;
       try {
@@ -2207,9 +2302,16 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       // Missing text, a full-page raster, or failed optional analysis should never block preview.
       if (!hits.length || hasPageRaster) ocrCandidatePages.push(sourceIndex);
       if (pdfRef.current !== pdf) return { ocrCandidatePages: [], warnings: [], textlessPages: [] as number[] };
-      setTextHits({ ...hitMap });
-      setImageHits({ ...imageMap });
-      setThumbnails({ ...thumbMap });
+      // Appended pages merge into the existing model; a fresh document replaces it.
+      if (startIndex) {
+        setTextHits((current) => ({ ...current, ...hitMap }));
+        setImageHits((current) => ({ ...current, ...imageMap }));
+        setThumbnails((current) => ({ ...current, ...thumbMap }));
+      } else {
+        setTextHits({ ...hitMap });
+        setImageHits({ ...imageMap });
+        setThumbnails({ ...thumbMap });
+      }
       if (sourceIndex % 3 === 0) {
         setStatus(`Preview ready • analysing page ${sourceIndex + 1} of ${pdf.numPages}…`);
         await new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -2325,11 +2427,20 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       setStatus(warnings.length ? "Preview ready. Some content could not be detected; you can still add edits." : ocrCandidatePages.length ? "Preview ready. Use Scan page to recognize text in scanned pages." : "Preview ready. Tap or click any text to edit it.");
       // A scanned page has no text to click: recognize the page being viewed right away.
       const viewing = currentPagesRef.current.find((page) => page.instanceId === activePageIdRef.current)?.sourceIndex ?? currentPagesRef.current[0]?.sourceIndex;
-      if (viewing !== undefined && textlessPages.includes(viewing)) void runOcrForSources([viewing], true);
+      // Sideways scans are straightened first (OCR cannot read rotated lines).
+      if (viewing !== undefined && textlessPages.includes(viewing)) void checkSideways(viewing).then((sideways) => { if (!sideways && pdfRef.current === pdf) void runOcrForSources([viewing], true); });
     }).catch(() => {
       if (pdfRef.current === pdf) { setUploadStage("ready"); setStatus("Preview ready. Content detection is unavailable; you can still add edits."); }
     });
-  }, [canvasPreviewReady, extractPageModel, runOcrForSources]);
+  }, [canvasPreviewReady, checkSideways, extractPageModel, runOcrForSources]);
+
+  // Check scanned pages for sideways text when they are first viewed.
+  useEffect(() => {
+    if (activeSourceIndex === undefined || uploadStage !== "ready" || sidewaysSources[activeSourceIndex] !== undefined) return;
+    const hits = textHits[activeSourceIndex];
+    if (!hits || hits.length) return;
+    void checkSideways(activeSourceIndex);
+  }, [activeSourceIndex, checkSideways, sidewaysSources, textHits, uploadStage]);
 
   const openedRef = useRef(false);
   useEffect(() => {
@@ -2697,7 +2808,24 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       commitMutation(() => { setObjects((current) => [...current, next]); selectOnly(next.id); setInlineEditingId(next.id); setMode("select"); });
       return;
     }
-    if (["whiteout", "highlight", "rect", "ellipse", "redact", "link"].includes(mode)) {
+    if (mode === "draw") {
+      event.preventDefault();
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer already released */ }
+      setInkDraft([point.x, point.y]);
+      return;
+    }
+    if (mode === "note") {
+      event.preventDefault();
+      event.stopPropagation();
+      const note: NoteObject = {
+        id: uid("note"), type: "note", pageInstanceId: activePage.instanceId,
+        x: clamp(point.x - NOTE_SIZE / 2, 0, pageSize.width - NOTE_SIZE), y: clamp(point.y - NOTE_SIZE / 2, 0, pageSize.height - NOTE_SIZE),
+        width: NOTE_SIZE, height: NOTE_SIZE, rotation: 0, opacity: 1, text: "", color: "#facc15",
+      };
+      commitMutation(() => { setObjects((current) => [...current, note]); selectOnly(note.id); setMode("select"); setPanelOpen(true); });
+      return;
+    }
+    if (["whiteout", "highlight", "rect", "ellipse", "redact", "link", "ocrRegion"].includes(mode)) {
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer already released */ }
       setDragDraft({ startX: point.x, startY: point.y, x: point.x, y: point.y });
       return;
@@ -2711,17 +2839,48 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       const hit = findTextHitAtPdfPoint(point.x, point.y);
       setHoveredTextHitId((current) => current === hit?.id ? current : (hit?.id ?? null));
     }
+    if (inkDraft) {
+      const lastX = inkDraft[inkDraft.length - 2];
+      const lastY = inkDraft[inkDraft.length - 1];
+      // Skip jitter: keep points at least ~0.6pt apart.
+      if (Math.hypot(point.x - lastX, point.y - lastY) * zoom >= 1.5) setInkDraft((current) => current ? [...current, point.x, point.y] : current);
+      return;
+    }
     if (!dragDraft) return;
     setDragDraft((current) => current ? { ...current, x: point.x, y: point.y } : null);
   };
 
+  const finishInk = () => {
+    const raw = inkDraft;
+    setInkDraft(null);
+    if (!raw || !activePage) return;
+    const xs = raw.filter((_, index) => index % 2 === 0);
+    const ys = raw.filter((_, index) => index % 2 === 1);
+    const pad = penWidth / 2 + 1;
+    const x = Math.min(...xs) - pad;
+    const y = Math.min(...ys) - pad;
+    const width = Math.max(MIN_OBJECT_SIZE, Math.max(...xs) + pad - x);
+    const height = Math.max(MIN_OBJECT_SIZE, Math.max(...ys) + pad - y);
+    const points = raw.map((value, index) => index % 2 === 0 ? (value - x) / width : (value - y) / height);
+    const ink: InkObject = { id: uid("ink"), type: "ink", pageInstanceId: activePage.instanceId, x, y, width, height, rotation: 0, opacity: 1, points, stroke: penColor, strokeWidth: penWidth };
+    // The pen stays active so several strokes can be drawn in a row.
+    commitMutation(() => setObjects((current) => [...current, ink]));
+  };
+
   const endSurfaceAction = () => {
+    if (inkDraft) { finishInk(); return; }
     if (!dragDraft || !activePage) return;
     const x = Math.min(dragDraft.startX, dragDraft.x);
     const y = Math.min(dragDraft.startY, dragDraft.y);
     const width = Math.max(MIN_OBJECT_SIZE, Math.abs(dragDraft.x - dragDraft.startX));
     const height = Math.max(MIN_OBJECT_SIZE, Math.abs(dragDraft.y - dragDraft.startY));
     setDragDraft(null);
+    if (mode === "ocrRegion") {
+      setMode("select");
+      if (width < 12 || height < 6) { setStatus("Drag a box around the text you want to recognize."); return; }
+      void runOcrForSources([activePage.sourceIndex], false, ocrGranularity, { x, y, width, height });
+      return;
+    }
     if (mode === "link") {
       const item: LinkObject = { id: uid("link"), type: "link", pageInstanceId: activePage.instanceId, x, y, width, height, rotation: 0, opacity: 1, url: "https://" };
       commitMutation(() => { setObjects((current) => [...current, item]); selectOnly(item.id); setMode("select"); });
@@ -2813,6 +2972,94 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     commitMutation(() => setPages((current) => current.map((page) => page.instanceId === activePage.instanceId ? { ...page, rotation: (page.rotation + delta + 360) % 360 } : page)));
   };
 
+  /**
+   * Pages are added by appending them to the source PDF and reloading it.
+   * Existing page indexes, detected text and edits stay valid because the
+   * original pages are untouched and keep their positions.
+   */
+  const insertSourcePages = useCallback(async (build: (doc: PDFDocument) => Promise<void>, label: string, replaceActive = false) => {
+    const anchor = activePage;
+    if (!fileBytesRef.current || !pdfRef.current || !anchor || insertingPagesRef.current) return;
+    insertingPagesRef.current = true;
+    setError("");
+    setStatus(`Adding ${label}…`);
+    try {
+      const doc = await PDFDocument.load(fileBytesRef.current.slice(0), { updateMetadata: false });
+      const before = doc.getPageCount();
+      await build(doc);
+      const added = doc.getPageCount() - before;
+      if (!added) { setStatus("No pages were added."); return; }
+      if (currentPagesRef.current.length + added > MAX_PAGES) throw new Error(`A document can have up to ${MAX_PAGES} pages in the editor.`);
+      const bytes = await doc.save();
+      await ensurePdfJs();
+      const pdf = await withOcrTimeout<any>(pdfjsLib.getDocument(pdfDocumentOptions(bytes.slice())).promise, 45000, "The new pages could not be opened.");
+      const previous = pdfRef.current;
+      const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      fileBytesRef.current = buffer;
+      sourcePdfRef.current = null;
+      analysedPdfRef.current = pdf;
+      pdfRef.current = pdf;
+      setFile((current) => current ? new File([buffer], current.name, { type: "application/pdf", lastModified: Date.now() }) : current);
+      const inserted: PageInstance[] = Array.from({ length: added }, (_, offset) => ({ instanceId: uid("page"), sourceIndex: before + offset, rotation: 0 }));
+      commitMutation(() => {
+        setPages((current) => {
+          const index = current.findIndex((page) => page.instanceId === anchor.instanceId);
+          const next = [...current];
+          next.splice(index < 0 ? next.length : replaceActive ? index : index + 1, replaceActive && index >= 0 ? 1 : 0, ...inserted);
+          return next;
+        });
+        if (replaceActive) setObjects((current) => current.filter((item) => item.pageInstanceId !== anchor.instanceId));
+        setActivePageId(inserted[0].instanceId);
+        clearSelection();
+      });
+      setPreviewRenderNonce((value) => value + 1);
+      // Let any render that still uses the old document finish first.
+      window.setTimeout(() => { void previous?.destroy?.().catch?.(() => undefined); }, 8000);
+      setStatus(replaceActive ? "Page straightened." : `Added ${added} page${added === 1 ? "" : "s"}.`);
+      const { textlessPages } = await extractPageModel(pdf, before);
+      if (pdfRef.current === pdf && textlessPages.includes(before) && label !== "a blank page") void runOcrForSources([before], true);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : "Pages could not be added.";
+      setError(/encrypt|password/i.test(message) ? "That PDF is password protected. Unlock it first, then insert its pages." : message);
+      setStatus("");
+    } finally {
+      insertingPagesRef.current = false;
+    }
+  }, [activePage, clearSelection, commitMutation, extractPageModel, runOcrForSources]);
+
+  /** Rotate the page content itself (lossless, as a form XObject) so text runs left to right. */
+  const straightenPage = (clockwise: number) => {
+    const sourceIndex = activePage?.sourceIndex;
+    if (sourceIndex === undefined) return;
+    const turn = ((clockwise % 360) + 360) % 360;
+    void insertSourcePages(async (doc) => {
+      const original = doc.getPage(sourceIndex);
+      const { width, height } = original.getSize();
+      const embedded = await doc.embedPage(original);
+      const page = doc.addPage(turn % 180 ? [height, width] : [width, height]);
+      const matrix: [number, number, number, number, number, number] = turn === 90 ? [0, -1, 1, 0, 0, width] : turn === 180 ? [-1, 0, 0, -1, width, height] : turn === 270 ? [0, 1, -1, 0, height, 0] : [1, 0, 0, 1, 0, 0];
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...matrix));
+      page.drawPage(embedded, { x: 0, y: 0, width, height });
+      page.pushOperators(popGraphicsState());
+    }, "upright page", true);
+  };
+
+  const insertBlankPage = () => {
+    const size = { width: pageSize.width || 595.28, height: pageSize.height || 841.89 };
+    void insertSourcePages(async (doc) => { doc.addPage([size.width, size.height]); }, "a blank page");
+  };
+
+  const insertPagesFromPdf = (picked: File | undefined) => {
+    if (!picked) return;
+    void insertSourcePages(async (doc) => {
+      const validation = await validatePdfFile(picked, MAX_FILE_MB);
+      if (validation) throw new Error(validation);
+      const other = await PDFDocument.load(await picked.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false });
+      const copied = await doc.copyPages(other, other.getPageIndices());
+      copied.forEach((page) => doc.addPage(page));
+    }, `pages from ${picked.name}`);
+  };
+
   const renderSecureRedactedPage = useCallback(async (sourceIndex: number, redactions: RectObject[]) => {
     const raster = await renderPageSample(sourceIndex, 2.0);
     const ctx = raster.canvas.getContext("2d");
@@ -2826,6 +3073,33 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     }
     return { dataUrl: raster.canvas.toDataURL("image/png"), width: raster.width, height: raster.height };
   }, [renderPageSample]);
+
+  const addNoteAnnotation = useCallback((output: PDFDocument, page: any, item: NoteObject) => {
+    const [r, g, b] = (() => { const c = hexToRgb(item.color) as unknown as { red: number; green: number; blue: number }; return [c.red, c.green, c.blue]; })();
+    const annotation = output.context.obj({
+      Type: "Annot",
+      Subtype: "Text",
+      Rect: [item.x, item.y, item.x + NOTE_SIZE, item.y + NOTE_SIZE],
+      Contents: PDFHexString.fromText(item.text),
+      T: PDFHexString.fromText("AJN PDF"),
+      Name: "Comment",
+      C: [r, g, b],
+      F: 4,
+      Open: false,
+      M: PDFString.fromDate(new Date()),
+    });
+    const annotationRef = output.context.register(annotation);
+    let annots: any = null;
+    const existing = page.node.get(PDFName.of("Annots"));
+    if (existing) {
+      try { annots = output.context.lookup(existing); } catch { annots = null; }
+    }
+    if (!annots || typeof annots.push !== "function") {
+      annots = output.context.obj([]);
+      page.node.set(PDFName.of("Annots"), annots);
+    }
+    annots.push(annotationRef);
+  }, []);
 
   const addLinkAnnotation = useCallback((output: PDFDocument, page: any, item: LinkObject) => {
     const url = item.url.trim();
@@ -2915,6 +3189,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         const images = ops.filter((item): item is ImageObject => item.type === "image" || item.type === "signature");
         const texts = ops.filter((item): item is TextObject => item.type === "text");
         const links = ops.filter((item): item is LinkObject => item.type === "link");
+        const inks = ops.filter((item): item is InkObject => item.type === "ink");
+        const notes = ops.filter((item): item is NoteObject => item.type === "note");
         for (const item of rectangles) {
           if (item.type === "ellipse") {
             targetPage.drawEllipse({ x: item.x + item.width / 2, y: item.y + item.height / 2, xScale: item.width / 2, yScale: item.height / 2, color: item.fill === "transparent" ? undefined : hexToRgb(item.fill), borderColor: item.stroke === "transparent" ? undefined : hexToRgb(item.stroke), borderWidth: item.strokeWidth, opacity: item.opacity });
@@ -2966,7 +3242,17 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           const words = pageHits.filter((hit) => hit.text && !hit.visualFallback && !convertedHere.has(hit.id));
           searchableWords += await drawInvisibleWords(targetPage, words, fonts);
         }
+        for (const item of inks) {
+          const d = inkPath(item.points, item.width, item.height);
+          if (!d) continue;
+          const rotation = rotationAroundCenter(item.x, item.y, item.width, item.height, item.rotation);
+          if (rotation) targetPage.pushOperators(pushGraphicsState(), concatTransformationMatrix(...rotation));
+          // Vector ink: sharp at any zoom and small in size.
+          targetPage.drawSvgPath(d, { x: item.x, y: item.y + item.height, borderColor: hexToRgb(item.stroke), borderWidth: item.strokeWidth, borderOpacity: item.opacity, borderLineCap: LineCapStyle.Round });
+          if (rotation) targetPage.pushOperators(popGraphicsState());
+        }
         for (const item of links) addLinkAnnotation(output, targetPage, item);
+        for (const item of notes) addNoteAnnotation(output, targetPage, item);
         await new Promise((resolve) => window.setTimeout(resolve, 0));
       }
       output.setProducer("AJN PDF Browser Editor");
@@ -3044,6 +3330,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
 
   const beginObjectDrag = (event: React.PointerEvent<HTMLDivElement>, item: EditorObject) => {
     if (inlineEditingId === item.id) return;
+    // While drawing or placing a note, objects let the pointer through to the page.
+    if (mode === "draw" || mode === "note") return;
     event.stopPropagation();
     if (event.ctrlKey || event.metaKey || event.shiftKey) toggleSelection(item.id); else if (!selectedIds.includes(item.id)) selectOnly(item.id);
     const start = { clientX: event.clientX, clientY: event.clientY, x: item.x, y: item.y };
@@ -3159,8 +3447,10 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         {(item.type === "image" || item.type === "signature") && <img src={item.dataUrl} alt="" draggable={false} className="pointer-events-none h-full w-full object-fill" style={{ transform: `scale(${item.flipX ? -1 : 1}, ${item.flipY ? -1 : 1})` }} />}
         {(item.type === "whiteout" || item.type === "highlight" || item.type === "rect" || item.type === "redact") && <div className="pointer-events-none h-full w-full" style={{ background: item.fill === "transparent" ? "transparent" : item.fill, border: item.stroke === "transparent" ? undefined : `${Math.max(1, item.strokeWidth * zoom)}px solid ${item.stroke}` }} />}
         {item.type === "ellipse" && <div className="pointer-events-none h-full w-full rounded-[50%]" style={{ background: item.fill === "transparent" ? "transparent" : item.fill, border: item.stroke === "transparent" ? undefined : `${Math.max(1, item.strokeWidth * zoom)}px solid ${item.stroke}` }} />}
+        {item.type === "ink" && <svg className="pointer-events-none h-full w-full overflow-visible" viewBox={`0 0 ${item.width} ${item.height}`} preserveAspectRatio="none"><path d={inkPath(item.points, item.width, item.height)} fill="none" stroke={item.stroke} strokeWidth={item.strokeWidth} strokeLinecap="round" strokeLinejoin="round" /></svg>}
+        {item.type === "note" && <div className="pointer-events-none grid h-full w-full place-items-center rounded-md border border-black/20 shadow-md" style={{ background: item.color }} title={item.text || "Comment"}><StickyNote className="h-3/4 w-3/4 text-slate-800/80" /></div>}
         {item.type === "link" && <div className="pointer-events-none grid h-full w-full place-items-center border-2 border-dashed border-cyan-500 bg-cyan-100/20 text-[10px] font-black text-cyan-700"><Link2 className="h-4 w-4" /></div>}
-        {selected && !internalCover && <button type="button" aria-label="Resize selected object" onPointerDown={(event) => beginResize(event, item)} className="absolute -bottom-2 -right-2 h-4 w-4 rounded-full border-2 border-white bg-blue-600 shadow" />}
+        {selected && !internalCover && item.type !== "note" && <button type="button" aria-label="Resize selected object" onPointerDown={(event) => beginResize(event, item)} className="absolute -bottom-2 -right-2 h-4 w-4 rounded-full border-2 border-white bg-blue-600 shadow" />}
       </div>
     );
   };
@@ -3414,6 +3704,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       <ToolbarButton title="Select and edit text" active={mode === "select"} onClick={() => setMode("select")}><MousePointer2 className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Add text" active={mode === "text"} onClick={() => setMode("text")}><Type className="h-4 w-4" /><span className="hidden md:inline">Text</span></ToolbarButton>
       <ToolbarButton title={ocrBusy ? "Stop OCR" : "Scan page (OCR) to edit scanned text"} disabled={activeSourceIndex === undefined} onClick={() => { if (ocrBusy) cancelOcr(); else void scanCurrentPage(); }}>{ocrBusy ? <X className="h-4 w-4" /> : <ScanText className="h-4 w-4" />}<span className="hidden md:inline">{ocrBusy ? "Stop" : "Scan"}</span></ToolbarButton>
+      <ToolbarButton title="Recognize text in an area (drag a box)" active={mode === "ocrRegion"} disabled={ocrBusy || activeSourceIndex === undefined} onClick={() => setMode(mode === "ocrRegion" ? "select" : "ocrRegion")}><ScanLine className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Make all text on this page editable" disabled={loading || ocrBusy} onClick={() => void bulkMakeEditable("page")}><Layers3 className="h-4 w-4" /><span className="hidden xl:inline">Page text</span></ToolbarButton>
       <ToolbarButton title="Find and replace (Ctrl+F)" active={searchOpen} onClick={() => setSearchOpen((current) => !current)}><Search className="h-4 w-4" /></ToolbarButton>
       <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" />
@@ -3425,6 +3716,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       <ToolbarButton title="Rectangle" active={mode === "rect"} onClick={() => setMode("rect")}><Square className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Ellipse" active={mode === "ellipse"} onClick={() => setMode("ellipse")}><Circle className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Add link area" active={mode === "link"} onClick={() => setMode("link")}><Link2 className="h-4 w-4" /></ToolbarButton>
+      <ToolbarButton title="Freehand pen (draw)" active={mode === "draw"} onClick={() => { setMode(mode === "draw" ? "select" : "draw"); clearSelection(); }}><PenLine className="h-4 w-4" /></ToolbarButton>
+      <ToolbarButton title="Add comment (sticky note)" active={mode === "note"} onClick={() => setMode("note")}><StickyNote className="h-4 w-4" /></ToolbarButton>
       <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" />
       <ToolbarButton title="Copy selected" disabled={!selectedObject} onClick={copySelected}><Copy className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Delete selected" disabled={!selectedIds.length} onClick={deleteSelected}><Trash2 className="h-4 w-4" /></ToolbarButton>
@@ -3509,12 +3802,22 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
                 <span className="min-w-[56px] text-center text-[11px] font-bold text-slate-600">{activePageIndex >= 0 ? `${activePageIndex + 1} / ${pages.length}` : ""}</span>
                 <ToolbarButton title="Next page" disabled={activePageIndex < 0 || activePageIndex >= pages.length - 1} onClick={() => goToPage(1)}><ChevronDown className="h-4 w-4 -rotate-90" /></ToolbarButton>
               </div>
-              <div className="flex items-center gap-1"><ToolbarButton title="Move page earlier" disabled={activePageIndex <= 0} onClick={() => movePage(-1)}><ChevronUp className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Move page later" disabled={activePageIndex >= pages.length - 1} onClick={() => movePage(1)}><ChevronDown className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Duplicate page" onClick={duplicatePage}><Plus className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Rotate page left" onClick={() => rotatePage(-90)}><RotateCcw className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Rotate page right" onClick={() => rotatePage(90)}><RotateCw className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Delete page" disabled={pages.length <= 1} onClick={deletePage}><Trash2 className="h-4 w-4" /></ToolbarButton></div>
+              <div className="flex items-center gap-1"><ToolbarButton title="Move page earlier" disabled={activePageIndex <= 0} onClick={() => movePage(-1)}><ChevronUp className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Move page later" disabled={activePageIndex >= pages.length - 1} onClick={() => movePage(1)}><ChevronDown className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Duplicate page" onClick={duplicatePage}><Plus className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Insert blank page" onClick={insertBlankPage}><FilePlus2 className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Insert pages from another PDF" onClick={() => insertPdfInputRef.current?.click()}><FileUp className="h-4 w-4" /></ToolbarButton><input ref={insertPdfInputRef} type="file" accept="application/pdf,.pdf" className="hidden" aria-label="Insert pages from PDF" onChange={(event) => { insertPagesFromPdf(event.target.files?.[0]); event.target.value = ""; }} /><ToolbarButton title="Rotate page left" onClick={() => rotatePage(-90)}><RotateCcw className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Rotate page right" onClick={() => rotatePage(90)}><RotateCw className="h-4 w-4" /></ToolbarButton><ToolbarButton title="Delete page" disabled={pages.length <= 1} onClick={deletePage}><Trash2 className="h-4 w-4" /></ToolbarButton></div>
               <label className="hidden items-center gap-1 text-[10px] font-bold text-slate-500 sm:flex"><input type="checkbox" checked={showImageHits} onChange={(event) => setShowImageHits(event.target.checked)} /> Edit images</label>
             </div>
 
+            {activeSourceIndex !== undefined && sidewaysSources[activeSourceIndex] && !(textHits[activeSourceIndex] ?? []).length && !objects.some((item) => item.pageInstanceId === activePage?.instanceId) && <div data-ajn-sideways="true" className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50/95 px-3 py-2 text-xs font-semibold text-amber-900 shadow-sm" style={{ width: frameWidth }}>
+              <RotateCw className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1">{viewRotation % 180 ? "This scan is stored sideways. Straighten it so its text can be recognized and edited." : "This page looks sideways. Turn it upright to read and edit its text."}</span>
+              {viewRotation % 180 ? <button type="button" onClick={() => straightenPage(viewRotation)} className="rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-black text-white hover:bg-amber-700">Straighten</button> : <>
+                <button type="button" onClick={() => straightenPage(viewRotation + 270)} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-black hover:bg-amber-100"><RotateCcw className="h-3.5 w-3.5" />Turn left</button>
+                <button type="button" onClick={() => straightenPage(viewRotation + 90)} className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-black hover:bg-amber-100"><RotateCw className="h-3.5 w-3.5" />Turn right</button>
+              </>}
+              <button type="button" aria-label="Dismiss" onClick={() => setSidewaysSources((current) => ({ ...current, [activeSourceIndex]: false }))} className="rounded-lg p-1 hover:bg-amber-100"><X className="h-4 w-4" /></button>
+            </div>}
+
             <div data-ajn-page-frame style={{ position: "relative", width: (viewRotation % 180 ? pageSize.height : pageSize.width) * zoom, height: (viewRotation % 180 ? pageSize.width : pageSize.height) * zoom }}>
-            <div ref={pageSurfaceRef} onPointerDown={beginSurfaceAction} onPointerMove={moveSurfaceAction} onPointerLeave={() => { if (!dragDraft) setHoveredTextHitId(null); }} onPointerUp={endSurfaceAction} onPointerCancel={() => setDragDraft(null)} className={`relative overflow-hidden bg-white shadow-[0_25px_70px_rgba(15,23,42,.22)] ${mode === "text" ? "cursor-text" : mode === "select" ? "cursor-default" : "cursor-crosshair"}`} style={{ width: pageSize.width * zoom, height: pageSize.height * zoom, transformOrigin: "0 0", transform: viewRotation === 90 ? `translateX(${pageSize.height * zoom}px) rotate(90deg)` : viewRotation === 180 ? `translate(${pageSize.width * zoom}px, ${pageSize.height * zoom}px) rotate(180deg)` : viewRotation === 270 ? `translateY(${pageSize.width * zoom}px) rotate(270deg)` : undefined }}>
+            <div ref={pageSurfaceRef} onPointerDown={beginSurfaceAction} onPointerMove={moveSurfaceAction} onPointerLeave={() => { if (!dragDraft) setHoveredTextHitId(null); }} onPointerUp={endSurfaceAction} onPointerCancel={() => { setDragDraft(null); if (inkDraft) finishInk(); }} className={`relative overflow-hidden bg-white ${mode === "draw" ? "touch-none" : ""} shadow-[0_25px_70px_rgba(15,23,42,.22)] ${mode === "text" ? "cursor-text" : mode === "select" ? "cursor-default" : "cursor-crosshair"}`} style={{ width: pageSize.width * zoom, height: pageSize.height * zoom, transformOrigin: "0 0", transform: viewRotation === 90 ? `translateX(${pageSize.height * zoom}px) rotate(90deg)` : viewRotation === 180 ? `translate(${pageSize.width * zoom}px, ${pageSize.height * zoom}px) rotate(180deg)` : viewRotation === 270 ? `translateY(${pageSize.width * zoom}px) rotate(270deg)` : undefined }}>
               <canvas ref={canvasRef} data-ajn-pdf-preview-canvas="true" className={`absolute inset-0 z-[2] h-full w-full transition-opacity ${canvasPreviewReady ? "opacity-100" : "pointer-events-none opacity-0"}`} />
               {previewRendering && <div data-ajn-preview-loading="true" className="pointer-events-none absolute left-1/2 top-3 z-[95] -translate-x-1/2"><div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-white/95 px-4 py-2 text-center shadow-lg backdrop-blur"><Loader2 className="h-4 w-4 animate-spin text-blue-600" /><p className="text-[10px] font-black text-slate-700">Rendering page…</p></div></div>}
               {previewError && !previewRendering && <div data-ajn-preview-error="true" className="absolute left-1/2 top-14 z-[96] w-[min(92%,460px)] -translate-x-1/2"><div className="rounded-2xl border border-red-200 bg-red-50/95 p-4 text-center shadow-lg backdrop-blur"><p className="text-xs font-black text-red-800">This page could not be displayed</p><p className="mt-1 text-[10px] font-semibold leading-4 text-red-700">{previewError}</p><button type="button" onClick={(event) => { event.stopPropagation(); setError(""); setPreviewError(""); setPreviewRenderNonce((value) => value + 1); }} className="pointer-events-auto mt-3 rounded-xl bg-red-700 px-4 py-2 text-[10px] font-black text-white hover:bg-red-800">Retry editable preview</button></div></div>}
@@ -3529,7 +3832,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
               })}
               {mode === "select" && showImageHits && currentImageHits.filter((hit) => !convertedSourceIds.has(hit.id)).map((hit) => <button key={hit.id} type="button" title="Edit existing image" aria-label="Edit existing image" onClick={(event) => { event.stopPropagation(); void replaceImageHit(hit); }} className="absolute z-[11] border border-dashed border-emerald-500 bg-emerald-300/5 hover:bg-emerald-300/15" style={{ left: hit.x * zoom, top: (pageSize.height - hit.y - hit.height) * zoom, width: hit.width * zoom, height: hit.height * zoom }} />)}
               {pageObjects.map(renderObject)}
-              {draftRect && <div className={`pointer-events-none absolute z-50 border-2 border-dashed ${mode === "redact" ? "border-red-600 bg-black/20" : mode === "link" ? "border-cyan-500 bg-cyan-100/20" : "border-blue-500 bg-blue-100/20"}`} style={draftRect} />}
+              {inkDraft && inkDraft.length >= 2 && <svg data-ajn-ink-draft="true" className="pointer-events-none absolute inset-0 z-50 h-full w-full overflow-visible" viewBox={`0 0 ${pageSize.width} ${pageSize.height}`}><polyline points={inkDraft.map((value, index) => (index % 2 ? pageSize.height - value : value).toFixed(1)).join(" ")} fill="none" stroke={penColor} strokeWidth={penWidth} strokeLinecap="round" strokeLinejoin="round" /></svg>}
+              {draftRect && <div className={`pointer-events-none absolute z-50 border-2 border-dashed ${mode === "redact" ? "border-red-600 bg-black/20" : mode === "ocrRegion" ? "border-violet-500 bg-violet-100/25" : mode === "link" ? "border-cyan-500 bg-cyan-100/20" : "border-blue-500 bg-blue-100/20"}`} style={draftRect} />}
             </div>
             </div>
           </div>
@@ -3621,6 +3925,19 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           {selectedObject && ["whiteout", "highlight", "rect", "ellipse"].includes(selectedObject.type) && <div className="grid grid-cols-2 gap-2">
             <div>{label("Fill")}<ColorPicker label="Fill color" allowNone value={(selectedObject as RectObject).fill} onChange={(fill) => updateObject(selectedObject.id, { fill } as Partial<EditorObject>)} /></div>
             <div>{label("Border")}<ColorPicker label="Border color" allowNone value={(selectedObject as RectObject).stroke} onChange={(stroke) => updateObject(selectedObject.id, { stroke, strokeWidth: stroke === "transparent" ? 0 : Math.max(1, (selectedObject as RectObject).strokeWidth) } as Partial<EditorObject>)} /></div>
+          </div>}
+          {selectedObject?.type === "ink" && <div className="grid grid-cols-2 gap-2">
+            <div>{label("Pen color")}<ColorPicker label="Pen color" value={selectedObject.stroke} onChange={(stroke) => updateObject(selectedObject.id, { stroke } as Partial<EditorObject>)} /></div>
+            <label className="block">{label("Thickness")}<input type="range" min={0.5} max={12} step={0.5} value={selectedObject.strokeWidth} onChange={(event) => updateObject(selectedObject.id, { strokeWidth: Number(event.target.value) } as Partial<EditorObject>)} className="mt-3 w-full accent-blue-600" aria-label="Pen thickness" /></label>
+          </div>}
+          {mode === "draw" && !selectedObject && <div className="grid grid-cols-2 gap-2" data-ajn-pen-settings="true">
+            <div>{label("Pen color")}<ColorPicker label="Pen color" value={penColor} onChange={setPenColor} /></div>
+            <label className="block">{label(`Thickness ${penWidth}pt`)}<input type="range" min={0.5} max={12} step={0.5} value={penWidth} onChange={(event) => setPenWidth(Number(event.target.value))} className="mt-3 w-full accent-blue-600" aria-label="Pen thickness" /></label>
+          </div>}
+          {selectedObject?.type === "note" && <div className="space-y-2">
+            <label className="block">{label("Comment")}<textarea autoFocus={!selectedObject.text} value={selectedObject.text} onChange={(event) => updateObject(selectedObject.id, { text: event.target.value } as Partial<EditorObject>)} rows={4} placeholder="Type your comment…" aria-label="Comment text" className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></label>
+            <div>{label("Note color")}<ColorPicker label="Note color" value={selectedObject.color} onChange={(color) => updateObject(selectedObject.id, { color } as Partial<EditorObject>)} /></div>
+            <p className="text-[11px] font-semibold text-slate-500">Saved as a PDF comment that opens in Acrobat, Preview and browsers.</p>
           </div>}
           {selectedObject?.type === "redact" && <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">Burned into the page on download. Nothing underneath can be recovered.</p>}
 
