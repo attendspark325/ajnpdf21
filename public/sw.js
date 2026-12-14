@@ -5,7 +5,7 @@
  *   (WhatsApp, Files, Gmail...) and hands it to the tools page.
  * Files people process are never cached or sent anywhere by this worker.
  */
-const VERSION = 'ajn-v2';
+const VERSION = 'ajn-v3';
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHARE_CACHE = 'ajn-share';
@@ -103,7 +103,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   // Hashed build assets and the self-hosted OCR engine/language files never change in place.
-  if (isFont || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/ocr/')) {
+  if (isFont || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/ocr/') || url.pathname.startsWith('/pdfjs/')) {
     event.respondWith(cacheFirst(request));
   }
 });

@@ -17,64 +17,67 @@ type ExtraId =
 export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
   edit: {
     id: 'edit',
-    seoTitle: 'Edit PDF Online Free – Add Text, Images & Sign | AJN PDF',
+    seoTitle: 'Edit PDF Text Online Free – Change Any Text, Even Scans | AJN PDF',
     seoDescription:
-      'Edit PDF files free in your browser: add text, white-out mistakes, highlight, insert images and signatures. No upload, no sign-up, works on mobile.',
+      'Edit the existing text in any PDF free in your browser: tap a word and type. Scanned pages and tables work too with built-in OCR. No upload, no sign-up, works on mobile.',
     h1: 'Edit PDF',
-    subtitle: 'Type on any page, cover mistakes, highlight, add images and sign — all in your browser.',
+    subtitle: 'Tap any text and type to change it, even on scanned pages. No converting to Word, nothing uploaded.',
     whatIsHeading: 'What Edit PDF does and when you need it',
     whatIsParagraphs: [
-      'Edit PDF is a page editor that lets you place new content directly onto an existing PDF without converting it to Word first. You open the document, pick a tool, tap the spot on the page where the change belongs, and type or drop in an image. When you save, the changes are written into a new copy of the same PDF, so the original layout, fonts and pages stay exactly as they were.',
-      'People reach for it in ordinary situations: filling in a form that has no fillable fields, correcting a wrong date or amount on an invoice before sending it, adding a note for a colleague, blanking out a phone number before sharing a document, highlighting the clause someone needs to read, or adding a logo, stamp or photo to a page. Because every change is placed on top of the page, nothing else in the document moves.',
-      'Text you type in English and other Latin-script languages is saved as real PDF text, so it stays sharp at any zoom level and can be searched and copied. Text in Hindi, Telugu, Tamil and other scripts is saved as a high-resolution image of exactly what you typed, so it always looks right even in PDF readers that lack those fonts.',
+      'Edit PDF changes the text that is already in your document, right where it sits. Tap a word, a line or a table cell and type the correction: the editor matches the original font style, size and color, and when you download, the old words are deleted from the file and your new text is written in their place. You never have to convert the PDF to Word and back.',
+      'It also works on scanned documents and photos saved as PDF. Built-in text recognition (OCR) reads the page on your device, finds each word and table cell, and lets you edit them like normal text. It measures how bold, how large and what style (serif or sans) the scanned letters are, so a corrected amount or name blends into the scan.',
+      'People use it to fix a wrong date or amount on an invoice, update a name on a certificate draft, correct a typo in a resume exported as PDF, change values in a scanned table, replace a word everywhere with Find & Replace, add notes, images and signatures, and black out private details with secure redaction.',
     ],
-    howToHeading: 'How to edit a PDF in 4 steps',
+    howToHeading: 'How to edit text in a PDF in 4 steps',
     steps: [
       {
         title: 'Open your PDF',
-        description: 'Drop a PDF into the box above or tap Select PDF file. Pages appear on screen within a few seconds.',
+        description: 'Drop a PDF into the box above or tap Select PDF file. The editor opens full screen. Scanned pages are recognized automatically.',
       },
       {
-        title: 'Choose a tool',
-        description: 'Pick Text, White-out, Highlight, Box, Image or Signature from the toolbar. On phones the toolbar sits at the bottom of the screen.',
+        title: 'Tap the text you want to change',
+        description: 'Blue boxes are PDF text, violet boxes are scanned (OCR) text and cyan boxes are table cells. Tap one and type. Use Find & Replace to change a word everywhere.',
       },
       {
-        title: 'Tap the page to place it',
-        description: 'Tap where the change belongs. Drag to move it, use the corner handle to resize it, and adjust size, color and style in the panel.',
+        title: 'Add anything else',
+        description: 'Add new text, images, a drawn signature, highlights, shapes, links or a secure redaction. Rotate, reorder, copy or delete pages from the page toolbar.',
       },
       {
-        title: 'Save and download',
-        description: 'Tap Save edited PDF. Your browser builds the new file locally, then you can preview, share or download it.',
+        title: 'Download the edited PDF',
+        description: 'Tap Download PDF. The new file is built and checked on your device. Your edits are kept on this device until you download, so you can continue later.',
       },
     ],
     whyUseHeading: 'Why edit PDFs with AJN PDF',
     whyUseParagraphs: [
-      'Most online editors upload your document to their servers before you can change a single word. AJN PDF does all of the work inside your browser tab, so contracts, bank letters, certificates and ID documents never leave your device. That also means no waiting for uploads on slow mobile data and no account to create.',
-      'The editor is designed for touch screens first. Large buttons, a bottom toolbar on phones and drag handles big enough for a fingertip make quick fixes realistic on a phone, while keyboard shortcuts such as Delete and Ctrl+Z keep it fast on a laptop.',
+      'Many free editors only paste a white box and new text on top, which leaves the old words hidden inside the file where anyone can copy them back out. AJN PDF removes the replaced text from the page itself and writes your new text as real, searchable PDF text in the closest matching font, so the result is clean when someone copies, searches or prints it.',
+      'Everything runs inside your browser tab, including OCR. Contracts, bank letters, certificates and ID documents never leave your device, there is no upload wait on slow mobile data, and no account is needed. The editor is built for phones first, with a full-screen workspace, large touch targets and a bottom panel for text style and OCR options.',
     ],
     tipsHeading: 'Tips for clean, professional edits',
     tips: [
-      'To replace a wrong word, first draw a White-out box over it, then add a Text box on top with the correct word in a similar size.',
-      'Zoom in before placing small text so you can line it up precisely with existing lines on the page.',
-      'Use the color picker on White-out when the page background is not pure white, for example on cream certificates or tinted forms.',
-      'For signatures, use the Sign PDF tool to draw a clean signature once, then resize it to match the signature line.',
+      'Tap a line, then select all its text and type the full new line. The editor keeps the original font, size and color automatically.',
+      'On scanned pages choose the document language (English, Hindi, Telugu, Tamil, Kannada, Malayalam, Marathi or Bengali) in Options, then tap Scan again.',
+      'Use Scan + Table editing for scanned tables: each cell becomes one editable box that stays inside its borders.',
+      'Use Find & Replace (the search icon) to change a name, date or amount everywhere in the document at once.',
+      'Use Secure redact, not White-out, for passwords, account numbers and other secrets.',
     ],
     limitationsHeading: 'Limitations',
     limitations: [
-      'Edit PDF places new content on top of the page. It does not rewrite or reflow the original text inside the PDF; to change existing words, cover them with White-out and type the replacement.',
-      'White-out hides content visually. The original text underneath can still be found by tools that read the file structure, so do not rely on it to remove secret information before sharing.',
-      'Text in non-Latin scripts is saved as an image of the text, so it cannot be searched or copied from the final PDF.',
-      'Password-protected PDFs must be unlocked in your PDF viewer before they can be edited.',
+      'Edited text is written in the closest standard font (Helvetica, Times or Courier family). Unusual fonts are matched in weight and width but not copied exactly.',
+      'Text that runs at an angle, and text inside some complex layers, can be covered and retyped but not edited in place.',
+      'OCR is very accurate on clear scans. Low-quality photos may need a word or two corrected by hand, and the editor leaves unreadable words blank instead of guessing.',
+      'Text in Hindi, Telugu and other Indian scripts is saved as a sharp image so it always displays correctly; it cannot be searched in the final PDF.',
+      'Secure redaction turns the affected page into an image so nothing under the black box can be recovered.',
+      'Password-protected PDFs must be unlocked first with Unlock PDF.',
     ],
     problemsHeading: 'Common problems and fixes',
     problems: [
       {
-        problem: 'The new text looks slightly different from the document font.',
-        fix: 'Latin text is saved in Helvetica, a neutral font that blends with most documents. Match the size and color to the surrounding text and the difference is rarely noticeable.',
+        problem: 'A scanned page shows no editable boxes.',
+        fix: 'Wait a few seconds for recognition to finish, or tap Scan. If the document is not in English, pick its language in Options and scan again.',
       },
       {
-        problem: 'White-out is visible as a white box on a colored page.',
-        fix: 'Select the White-out box and change its color to match the background. A close match makes the cover invisible.',
+        problem: 'My replacement text is much longer than the original.',
+        fix: 'Longer text extends to the right margin at the same size and is condensed only if it still does not fit. For big changes, delete the line and add a new text box.',
       },
       {
         problem: 'Pages take a while to appear on my phone.',
@@ -83,22 +86,27 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
     ],
     faqs: [
       {
+        question: 'Can I change the existing text in my PDF?',
+        answer:
+          'Yes. Tap any text and type. On download the original words are removed from the page and your new text is written as real PDF text in a matching font, so the old text cannot be copied back out.',
+      },
+      {
+        question: 'Can I edit a scanned PDF?',
+        answer:
+          'Yes. The built-in OCR reads scanned pages on your device and makes every word and table cell editable. Recognized pages also become searchable in the downloaded file.',
+      },
+      {
         question: 'Is it really free to edit PDFs here?',
-        answer: 'Yes. Editing, saving and downloading are free, with no watermark added to your file and no account required.',
+        answer: 'Yes. Editing, OCR and downloading are free, with no watermark added to your file and no account required.',
       },
       {
         question: 'Are my files uploaded when I edit them?',
-        answer: 'No. The PDF is opened and saved inside your browser on your own device. Nothing is sent to a server.',
-      },
-      {
-        question: 'Can I change the existing text in my PDF?',
-        answer:
-          'You can cover existing text with White-out and type new text on top, which is the reliable way to correct a word or number. Directly rewriting the original text objects is not supported yet.',
+        answer: 'No. The PDF is opened, recognized and saved inside your browser on your own device. Nothing is sent to a server.',
       },
       {
         question: 'Can I type in Hindi or Telugu?',
         answer:
-          'Yes. Type in any language your keyboard supports. Non-Latin text is saved as a sharp image of exactly what you typed, so it displays correctly everywhere.',
+          'Yes. Type in any language your keyboard supports. Text in Indian scripts is saved as a sharp image of exactly what you typed, so it displays correctly everywhere.',
       },
       {
         question: 'Does editing work on Android and iPhone?',
@@ -106,7 +114,6 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
       },
     ],
   },
-
   sign: {
     id: 'sign',
     seoTitle: 'Sign PDF Online Free – Draw or Type Signature | AJN PDF',

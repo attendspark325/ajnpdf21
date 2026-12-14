@@ -116,10 +116,6 @@ export function EditorToolPage({ mode }: { mode: 'edit' | 'sign' }) {
   );
 }
 
-export function EditPdfPage() {
-  return <EditorToolPage mode="edit" />;
-}
-
 export function SignPdfPage() {
   return <EditorToolPage mode="sign" />;
 }

@@ -9,3 +9,5 @@ coverage/
 
 # OCR engine + language packs, copied from node_modules at build time
 public/ocr/
+# pdf.js fonts/CMaps/decoders, copied from node_modules at build time
+public/pdfjs/
