@@ -21,7 +21,8 @@ import {
 import { downloadBlob, getPdfJs } from "../utils/pdfEngine";
 import { trackToolRun } from "../utils/analytics";
 import { removeTextInBoxes, type RemovalBox } from "./contentStream";
-import { FontCache, drawInvisibleWords, drawVectorText, rotationAroundCenter } from "./textWriter";
+import { reusableFontByKey, reusableFontByName, type ReusableFont } from "./fontReuse";
+import { FontCache, drawInvisibleScriptText, drawInvisibleWords, drawVectorText, rotationAroundCenter } from "./textWriter";
 import { ensureFontLoaded, findFont, fontMatchState } from "./fonts";
 import { ColorPicker, CropDialog, FontSelect, SizeSelect } from "./ui";
 import { checkDocument, suggestionsFor, type DocumentIssue, type Suggestion } from "./smartAssist";
@@ -2863,6 +2864,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       let removedCharacters = 0;
       let imageTextCount = 0;
       let searchableWords = 0;
+      let exactFontCount = 0;
+      let searchableScriptCount = 0;
       for (let index = 0; index < pages.length; index += 1) {
         const plan = pages[index];
         setStatus(`Building page ${index + 1} of ${pages.length}…`);
@@ -2871,6 +2874,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         const pageHits = textHits[plan.sourceIndex] ?? [];
         const convertedHere = new Set(ops.map((item) => item.sourceHitId).filter(Boolean) as string[]);
         const skippedCovers = new Set<string>();
+        const reuseBySourceHit = new Map<string, ReusableFont>();
         let targetPage: any;
         if (redactions.length) {
           usedSecureRedaction = true;
@@ -2892,6 +2896,11 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
               covers.forEach((cover, coverIndex) => {
                 removedCharacters += report.removed[coverIndex];
                 const hit = cover.sourceHitId ? sourceHitById.get(cover.sourceHitId) : undefined;
+                const fontUnder = report.fonts[coverIndex];
+                if (hit && !hit.ocr && cover.sourceHitId && fontUnder) {
+                  const reusable = reusableFontByKey(copied, fontUnder.key);
+                  if (reusable) reuseBySourceHit.set(cover.sourceHitId, reusable);
+                }
                 // A native-text cover is no longer needed once every glyph under it is gone:
                 // dropping it keeps table lines and colored backgrounds intact.
                 if (hit && !hit.ocr && report.removed[coverIndex] > 0 && report.blocked[coverIndex] === 0 && !report.formsHaveText) skippedCovers.add(cover.id);
@@ -2935,13 +2944,20 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           if (item.background !== "transparent") targetPage.drawRectangle({ x: item.x, y: item.y, width: item.width, height: item.height, color: hexToRgb(item.background), opacity: item.opacity });
           const sourceHit = item.sourceHitId ? sourceHitById.get(item.sourceHitId) : undefined;
           const calibrate = sourceHit?.text && item.autoStyle !== false ? { calibrateText: sourceHit.text, calibrateWidth: sourceHit.width } : {};
-          const drawn = await drawVectorText(output, targetPage, { ...item, ...calibrate }, fonts);
+          // Exact match: the original embedded font is reused when the style is unchanged
+          // and every new character exists in it.
+          const sameStyle = sourceHit && !sourceHit.ocr && item.fontFamily === normalizeDetectedFontFamily(sourceHit.fontFamily) && item.bold === sourceHit.bold && item.italic === sourceHit.italic;
+          const reuse = sameStyle && item.sourceHitId ? reuseBySourceHit.get(item.sourceHitId) ?? null : null;
+          const drawn = await drawVectorText(output, targetPage, { ...item, ...calibrate }, fonts, reuse);
+          if (drawn === "exact") exactFontCount += 1;
           if (!drawn) {
             // Scripts the standard PDF fonts cannot encode (Hindi, Telugu…) keep the
             // browser's shaping by embedding a high-resolution image of the text.
             imageTextCount += 1;
             await ensureFontLoaded(item.fontFamily, item.bold, item.italic);
             await drawPicture(await rasterizeMatchedText(item), item);
+            // …and add the same words as invisible text so they stay searchable.
+            if (await drawInvisibleScriptText(targetPage, item, fonts)) searchableScriptCount += 1;
           }
         }
         // Scanned pages that were recognized become searchable: unedited OCR words are
@@ -2973,9 +2989,10 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       trackToolRun("edit-pdf", 1, pages.length);
       const notes = [
         removedCharacters ? `${removedCharacters} old characters removed from the file` : "",
+        exactFontCount ? `${exactFontCount} edit${exactFontCount === 1 ? "" : "s"} in the original font` : "",
         searchableWords ? `${searchableWords} scanned words made searchable` : "",
         usedSecureRedaction ? "redacted pages flattened securely" : "",
-        imageTextCount ? `${imageTextCount} non-Latin text block${imageTextCount === 1 ? "" : "s"} kept as image` : "",
+        imageTextCount ? `${imageTextCount} Indian-language block${imageTextCount === 1 ? "" : "s"} saved as sharp image${searchableScriptCount ? " + searchable text" : ""}` : "",
       ].filter(Boolean);
       setStatus(`Edited PDF downloaded${notes.length ? ` • ${notes.join(" • ")}` : ""}`);
       setLastExport({ blob, filename });
@@ -3203,6 +3220,33 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   }, [clearSelection, onClose]);
 
 
+  /* ---------- Exact font check (original embedded font) ---------- */
+  const sourcePdfRef = useRef<Promise<PDFDocument> | null>(null);
+  const [exactInfo, setExactInfo] = useState<{ id: string; text: string; ok: boolean; reason: string } | null>(null);
+  const exactTarget = objects.find((item): item is TextObject => item.type === "text" && item.id === selectedId);
+  useEffect(() => {
+    const item = exactTarget;
+    const hit = item?.sourceHitId ? sourceHitById.get(item.sourceHitId) : undefined;
+    if (!item || !hit || hit.ocr || !fileBytesRef.current) { setExactInfo(null); return; }
+    const sameStyle = item.fontFamily === normalizeDetectedFontFamily(hit.fontFamily) && item.bold === hit.bold && item.italic === hit.italic;
+    if (!sameStyle) { setExactInfo({ id: item.id, text: item.text, ok: false, reason: "Font or style changed" }); return; }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          if (!sourcePdfRef.current) sourcePdfRef.current = PDFDocument.load(fileBytesRef.current!.slice(0), { ignoreEncryption: true, updateMetadata: false });
+          const source = await sourcePdfRef.current;
+          const font = reusableFontByName(source.getPage(hit.sourceIndex), hit.fontFamily);
+          const ok = Boolean(font && item.text.replace(/\r/g, "").split("\n").every((line) => font.encode(line)));
+          if (!cancelled) setExactInfo({ id: item.id, text: item.text, ok, reason: !font ? "Original font is not embedded" : ok ? "" : "Some letters are not in the original font" });
+        } catch {
+          if (!cancelled) setExactInfo(null);
+        }
+      })();
+    }, 150);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [exactTarget, sourceHitById]);
+
   /* ---------- Smart assist, image tools, gestures ---------- */
   const [cropOpen, setCropOpen] = useState(false);
   const [documentIssues, setDocumentIssues] = useState<DocumentIssue[] | null>(null);
@@ -3362,7 +3406,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const frameWidth = Math.max(280, (viewRotation % 180 ? pageSize.height : pageSize.width) * zoom);
   const busy = exporting || loading || ocrBusy;
   const selectedSourceHit = selectedText?.sourceHitId ? sourceHitById.get(selectedText.sourceHitId) : undefined;
-  const matchState = selectedText ? fontMatchState(selectedSourceHit && !selectedSourceHit.ocr ? selectedSourceHit.fontFamily : undefined, selectedText.fontFamily) : "fallback";
+  const exactReady = Boolean(selectedText && exactInfo?.id === selectedText.id && exactInfo.text === selectedText.text && exactInfo.ok);
+  const matchState = !selectedText ? "fallback" : exactReady ? "exact" : (() => { const state = fontMatchState(selectedSourceHit && !selectedSourceHit.ocr ? selectedSourceHit.fontFamily : undefined, selectedText.fontFamily); return state === "exact" && selectedSourceHit && !selectedSourceHit.ocr ? "visual" : state; })();
   const setText = (patch: Partial<TextObject>, record = true) => { if (selectedText) updateObject(selectedText.id, { ...patch, autoStyle: false } as Partial<EditorObject>, record); };
   const toolsRow = (
     <>
@@ -3514,7 +3559,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           {selectedText && <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-bold text-white">{selectedText.source === "ocr" ? "Scanned text" : selectedText.source === "replacement" ? "PDF text" : "New text"}</span>
-              <span data-ajn-match-state={matchState} title={matchState === "exact" ? "Same typeface as the original is embedded" : matchState === "visual" ? "Closest font with matched size, weight and width" : "Original font unknown; using a standard font"} className={`rounded-lg px-2 py-1 text-[10px] font-bold ${matchState === "exact" ? "bg-emerald-100 text-emerald-800" : matchState === "visual" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>{matchState === "exact" ? "Exact match" : matchState === "visual" ? "Visual match" : "Fallback"}</span>
+              <span data-ajn-match-state={matchState} title={matchState === "exact" ? (exactReady ? "Saved with the document's own embedded font" : "Same typeface as the original is embedded") : exactInfo?.reason ? `${exactInfo.reason}: saved in the closest font` : matchState === "visual" ? "Closest font with matched size, weight and width" : "Original font unknown; using a standard font"} className={`rounded-lg px-2 py-1 text-[10px] font-bold ${matchState === "exact" ? "bg-emerald-100 text-emerald-800" : matchState === "visual" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>{matchState === "exact" ? (exactReady ? "Exact match · original font" : "Exact match") : matchState === "visual" ? "Visual match" : "Fallback"}</span>
               {selectedSourceHit?.ocr && selectedSourceHit.confidence !== undefined && <span className="rounded-lg bg-violet-100 px-2 py-1 text-[10px] font-bold text-violet-800" title="OCR confidence, not verified accuracy">OCR {Math.round(selectedSourceHit.confidence)}%</span>}
               {selectedText.sourceHitId && <button type="button" disabled={loading || ocrBusy} onClick={() => void rematchSelectedTextStyle()} className="ml-auto inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 disabled:opacity-40"><Wand2 className="h-3 w-3" /> Auto match</button>}
             </div>

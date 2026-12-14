@@ -7,8 +7,10 @@
  * Text that the standard fonts cannot encode (Hindi, Telugu, emoji...) returns
  * false so the caller can fall back to a high-resolution image.
  */
-import { embedLibraryFont, findFont } from './fonts';
+import { embedLibraryFont, embedScriptFont, findFont, indicScriptOf, type IndicScript } from './fonts';
+import type { ReusableFont } from './fontReuse';
 import {
+  PDFHexString,
   PDFName,
   StandardFonts,
   beginText,
@@ -110,6 +112,15 @@ export function isWinAnsiText(text: string): boolean {
 export class FontCache {
   private readonly fonts = new Map<StandardFonts, Promise<PDFFont>>();
   private readonly library = new Map<string, Promise<PDFFont | null>>();
+  private readonly scripts = new Map<IndicScript, Promise<PDFFont | null>>();
+  getScript(script: IndicScript): Promise<PDFFont | null> {
+    let font = this.scripts.get(script);
+    if (!font) {
+      font = embedScriptFont(this.doc, script).catch(() => null);
+      this.scripts.set(script, font);
+    }
+    return font;
+  }
   constructor(private readonly doc: PDFDocument) {}
   /** Exact open-licensed typeface, or null when the family is not embeddable. */
   getLibrary(family: string, bold: boolean, italic: boolean): Promise<PDFFont | null> {
@@ -161,8 +172,17 @@ export function rotationAroundCenter(x: number, y: number, width: number, height
  * Draw a text object as vector text. Returns false when the text cannot be
  * encoded with the standard fonts (the caller should then rasterize it).
  */
-export async function drawVectorText(doc: PDFDocument, page: PDFPage, item: VectorTextItem, fonts: FontCache): Promise<boolean> {
-  if (!item.text.trim()) return true;
+export async function drawVectorText(doc: PDFDocument, page: PDFPage, item: VectorTextItem, fonts: FontCache, reuse?: ReusableFont | null): Promise<'exact' | 'visual' | false> {
+  if (!item.text.trim()) return 'visual';
+  // Best case: write with the document's own embedded font (exact match).
+  if (reuse) {
+    const lines = item.text.replace(/\r/g, '').split('\n');
+    const encoded = lines.map((line) => reuse.encode(line));
+    if (encoded.every(Boolean)) {
+      drawLines(page, item, PDFName.of(reuse.key), (line, size) => reuse.widthOf(line, size), lines, encoded.map((bytes) => PDFHexString.of(Array.from(bytes!, (b) => b.toString(16).padStart(2, '0')).join(''))), doc);
+      return 'exact';
+    }
+  }
   if (findFont(item.fontFamily)?.kind === 'script') return false;
   let font: PDFFont | null = await fonts.getLibrary(item.fontFamily, item.bold, item.italic);
   if (font) {
@@ -175,8 +195,23 @@ export async function drawVectorText(doc: PDFDocument, page: PDFPage, item: Vect
     font = await fonts.get(standardFontName(item.fontFamily, item.bold, item.italic));
   }
   const fontKey = page.node.newFontDictionary(font.name, font.ref);
-  const size = clamp(item.fontSize, 1, 400);
+  const chosen = font;
   const lines = item.text.replace(/\r/g, '').split('\n');
+  drawLines(page, item, fontKey, (line, size) => { try { return chosen.widthOfTextAtSize(line, size); } catch { return 0; } }, lines, lines.map((line) => chosen.encodeText(line)), doc);
+  return 'visual';
+}
+
+/** Lay out and draw text lines (shared by embedded, open and standard fonts). */
+function drawLines(
+  page: PDFPage,
+  item: VectorTextItem,
+  fontKey: PDFName,
+  widthOf: (line: string, size: number) => number,
+  lines: string[],
+  encodedLines: PDFHexString[],
+  doc: PDFDocument
+) {
+  const size = clamp(item.fontSize, 1, 400);
   const lineHeight = size * item.lineHeight;
   const maxLines = Math.max(1, Math.floor(item.height / Math.max(1, lineHeight)) + 1);
   const [r, g, b] = rgbOf(item.color);
@@ -196,15 +231,15 @@ export async function drawVectorText(doc: PDFDocument, page: PDFPage, item: Vect
   const underlines: Array<[number, number, number]> = [];
   const strikes: Array<[number, number, number]> = [];
   let baseScale = clamp(item.horizontalScale || 1, 0.3, 2.5);
-  if (item.calibrateText && item.calibrateWidth && item.calibrateWidth > 0 && isWinAnsiText(item.calibrateText)) {
-    const original = font.widthOfTextAtSize(item.calibrateText, size) + Math.max(0, item.calibrateText.length - 1) * item.letterSpacing;
+  if (item.calibrateText && item.calibrateWidth && item.calibrateWidth > 0 && item.calibrateText) {
+    const original = widthOf(item.calibrateText, size) + Math.max(0, item.calibrateText.length - 1) * item.letterSpacing;
     if (original > 0) baseScale = clamp(item.calibrateWidth / original, 0.6, 1.4);
   }
   ops.push(beginText(), setFontAndSize(fontKey, size), setCharacterSpacing(item.letterSpacing));
   for (let index = 0; index < Math.min(lines.length, maxLines); index += 1) {
     const line = lines[index];
     if (!line) continue;
-    const natural = font.widthOfTextAtSize(line, size) + Math.max(0, line.length - 1) * item.letterSpacing;
+    const natural = widthOf(line, size) + Math.max(0, line.length - 1) * item.letterSpacing;
     let scale = baseScale;
     if (natural * scale > item.width + 0.5 && natural > 0) scale = clamp(item.width / natural, 0.3, 2.5);
     const drawn = natural * scale;
@@ -212,7 +247,7 @@ export async function drawVectorText(doc: PDFDocument, page: PDFPage, item: Vect
     if (item.align === 'center') x += Math.max(0, (item.width - drawn) / 2);
     if (item.align === 'right') x += Math.max(0, item.width - drawn);
     const y = firstBaseline - index * lineHeight;
-    ops.push(setCharacterSqueeze(scale * 100), setTextMatrix(1, 0, 0, 1, x, y), showText(font.encodeText(line)));
+    ops.push(setCharacterSqueeze(scale * 100), setTextMatrix(1, 0, 0, 1, x, y), showText(encodedLines[index]));
     if (item.underline) underlines.push([x, y - Math.max(1, size * 0.1), drawn]);
     if (item.strike) strikes.push([x, y + size * 0.3, drawn]);
   }
@@ -223,7 +258,6 @@ export async function drawVectorText(doc: PDFDocument, page: PDFPage, item: Vect
   }
   ops.push(popGraphicsState());
   page.pushOperators(...ops);
-  return true;
 }
 
 /**
@@ -254,4 +288,94 @@ export async function drawInvisibleWords(
   ops.push(endText(), popGraphicsState());
   page.pushOperators(...ops);
   return usable.length;
+}
+
+type GlyphLike = { id: number; advanceWidth: number };
+type FontkitEmbedder = {
+  font: { unitsPerEm: number; hasGlyphForCodePoint(cp: number): boolean; glyphForCodePoint(cp: number): GlyphLike };
+  subset: { includeGlyph(glyph: GlyphLike): number };
+  glyphs: GlyphLike[];
+  glyphIdMap: Map<number, number>;
+  glyphCache: { invalidate(): void };
+};
+
+/**
+ * Encode text one code point per glyph, skipping the shaper. Shaping reorders
+ * Indic vowels and merges conjuncts, which breaks copy and search; the layer is
+ * invisible, so a 1:1 mapping gives exact Unicode back.
+ */
+function encodeUnshaped(font: PDFFont, text: string): { hex: PDFHexString; width: (size: number) => number } | null {
+  const embedder = (font as unknown as { embedder?: FontkitEmbedder }).embedder;
+  if (!embedder?.subset || !embedder.glyphIdMap) return null;
+  let hex = '';
+  let units = 0;
+  for (const ch of text) {
+    const glyph = embedder.font.glyphForCodePoint(ch.codePointAt(0) ?? 0);
+    const id = embedder.subset.includeGlyph(glyph);
+    embedder.glyphs[id - 1] = glyph;
+    embedder.glyphIdMap.set(glyph.id, id);
+    hex += id.toString(16).padStart(4, '0');
+    units += glyph.advanceWidth;
+  }
+  embedder.glyphCache.invalidate();
+  return { hex: PDFHexString.of(hex), width: (size) => (units / embedder.font.unitsPerEm) * size };
+}
+
+function scriptHasGlyph(font: PDFFont, ch: string): boolean {
+  const embedder = (font as unknown as { embedder?: FontkitEmbedder }).embedder;
+  return Boolean(embedder?.font.hasGlyphForCodePoint(ch.codePointAt(0) ?? 0));
+}
+
+/**
+ * Invisible (render mode 3) copy of text that was drawn as an image, so Hindi,
+ * Telugu and other Indian-language edits can still be searched and copied.
+ * Characters the Noto script font lacks (Latin, digits) use Helvetica.
+ */
+export async function drawInvisibleScriptText(page: PDFPage, item: VectorTextItem, fonts: FontCache): Promise<boolean> {
+  const script = indicScriptOf(item.text);
+  if (!script) return false;
+  const scriptFont = await fonts.getScript(script);
+  if (!scriptFont) return false;
+  const latin = await fonts.get(StandardFonts.Helvetica);
+  const scriptKey = page.node.newFontDictionary(scriptFont.name, scriptFont.ref);
+  const latinKey = page.node.newFontDictionary(latin.name, latin.ref);
+  const size = clamp(item.fontSize, 1, 400);
+  const lines = item.text.replace(/\r/g, '').split('\n');
+  const firstBaseline = item.source !== 'new' ? item.y + item.baselineOffset : item.y + item.height - Math.min(item.height - size * 0.14, size * 0.88);
+  const ops = [pushGraphicsState(), beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
+  try {
+    lines.forEach((line, index) => {
+      if (!line.trim()) return;
+      // Split into runs: characters the script font has vs. the rest.
+      const runs: Array<{ useScript: boolean; text: string }> = [];
+      for (const ch of line) {
+        const useScript = /\s/.test(ch) ? (runs.at(-1)?.useScript ?? true) : scriptHasGlyph(scriptFont, ch);
+        const last = runs.at(-1);
+        if (last && last.useScript === useScript) last.text += ch;
+        else runs.push({ useScript, text: ch });
+      }
+      const encoded = runs.map((run) => {
+        if (run.useScript) {
+          const enc = encodeUnshaped(scriptFont, run.text);
+          return enc ? { key: scriptKey, hex: enc.hex, width: enc.width(size) } : null;
+        }
+        const safe = [...run.text].filter((ch) => { try { latin.encodeText(ch); return true; } catch { return false; } }).join('');
+        return safe ? { key: latinKey, hex: latin.encodeText(safe), width: latin.widthOfTextAtSize(safe, size) } : null;
+      }).filter((run): run is { key: PDFName; hex: PDFHexString; width: number } => Boolean(run));
+      const natural = encoded.reduce((sum, run) => sum + run.width, 0);
+      const scale = natural > 0 ? clamp((item.width / natural) * 100, 10, 500) : 100;
+      const baseline = firstBaseline - index * size * item.lineHeight;
+      let x = item.x;
+      ops.push(setCharacterSqueeze(scale));
+      for (const run of encoded) {
+        ops.push(setFontAndSize(run.key, size), setTextMatrix(1, 0, 0, 1, x, baseline), showText(run.hex));
+        x += (run.width * scale) / 100;
+      }
+    });
+  } catch {
+    return false;
+  }
+  ops.push(endText(), popGraphicsState());
+  page.pushOperators(...ops);
+  return true;
 }

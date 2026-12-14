@@ -54,7 +54,7 @@ export const FONT_LIBRARY: FontEntry[] = [
 export const FONT_SIZES = [6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 40, 48, 56, 64, 72];
 
 // Font files are bundled lazily: nothing is downloaded until a font is used.
-const fontFiles = import.meta.glob('../../node_modules/@fontsource/*/files/*-{latin,telugu}-{400,700}-{normal,italic}.woff', {
+const fontFiles = import.meta.glob('../../node_modules/@fontsource/*/files/*-{latin,telugu,devanagari,tamil,kannada,malayalam,bengali}-{400,700}-{normal,italic}.woff', {
   query: '?url',
   import: 'default',
 }) as Record<string, () => Promise<string>>;
@@ -145,4 +145,44 @@ export function fontMatchState(originalName: string | undefined, chosenFamily: s
   const chosenKey = chosenFamily.toLowerCase().replace(/[\s_-]+/g, '');
   if (chosen?.kind === 'web' && original.startsWith(chosenKey)) return 'exact';
   return chosen ? 'visual' : 'fallback';
+}
+
+/* ------------------------------------------------------------------ */
+/* Indian scripts: invisible text layer so image-rendered text is searchable */
+/* ------------------------------------------------------------------ */
+
+export type IndicScript = 'devanagari' | 'bengali' | 'tamil' | 'telugu' | 'kannada' | 'malayalam';
+
+const SCRIPT_RANGES: Array<[IndicScript, RegExp]> = [
+  ['devanagari', /[\u0900-\u097F]/],
+  ['bengali', /[\u0980-\u09FF]/],
+  ['tamil', /[\u0B80-\u0BFF]/],
+  ['telugu', /[\u0C00-\u0C7F]/],
+  ['kannada', /[\u0C80-\u0CFF]/],
+  ['malayalam', /[\u0D00-\u0D7F]/],
+];
+
+export function indicScriptOf(text: string): IndicScript | null {
+  for (const [script, range] of SCRIPT_RANGES) if (range.test(text)) return script;
+  return null;
+}
+
+/**
+ * Embed a Noto font for an Indian script (subset). Used only for invisible
+ * text: pdf-lib cannot position combining marks, so visible text stays an image.
+ */
+export async function embedScriptFont(doc: PDFDocument, script: IndicScript): Promise<PDFFont | null> {
+  const key = `../../node_modules/@fontsource/noto-sans-${script}/files/noto-sans-${script}-${script}-400-normal.woff`;
+  const loader = fontFiles[key];
+  if (!loader) return null;
+  // fontkit's Indic shaper expects a regenerator runtime.
+  await import('regenerator-runtime/runtime.js');
+  if (!fontkitRegistered.has(doc)) {
+    const fontkit = (await import('@pdf-lib/fontkit')).default;
+    doc.registerFontkit(fontkit);
+    fontkitRegistered.add(doc);
+  }
+  const bytes = await (await fetch(await loader())).arrayBuffer();
+  // Mark positioning is disabled: it is not needed for invisible text and avoids a fontkit bug.
+  return doc.embedFont(bytes, { subset: true, features: { mark: false, mkmk: false, abvm: false, blwm: false, dist: false, kern: false } as never });
 }
