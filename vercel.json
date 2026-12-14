@@ -47,7 +47,7 @@
       ]
     },
     {
-      "source": "/ocr/(.*)",
+      "source": "/(ocr|pdfjs)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

@@ -1,12 +1,15 @@
 /**
- * Copy the OCR engine and language packs from node_modules into public/ocr so
- * they are served from our own domain (no third-party CDN, works offline once
- * cached). Runs before every build; the copied files are not committed.
+ * Copy browser runtime assets from node_modules into public/ so they are served
+ * from our own domain (no third-party CDN, works offline once cached):
+ *  - public/ocr: Tesseract OCR engine and language packs
+ *  - public/pdfjs: pdf.js standard fonts, CMaps and image decoders (used by the
+ *    editor so PDFs with non-embedded or CJK fonts render correctly)
+ * Runs before every build and dev server; the copied files are not committed.
  */
-import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const OCR_LANGS = ['eng', 'hin', 'tel', 'tam', 'kan', 'mar', 'ben'] as const;
+export const OCR_LANGS = ['eng', 'hin', 'tel', 'tam', 'kan', 'mal', 'mar', 'ben'] as const;
 
 const root = process.cwd();
 const out = join(root, 'public', 'ocr');
@@ -33,3 +36,16 @@ for (const [src, dest] of copies) {
   bytes += statSync(to).size;
 }
 console.log(`copy-ocr-assets: ${copies.length} files, ${(bytes / 1024 / 1024).toFixed(1)} MB -> public/ocr`);
+
+const pdfjsOut = join(root, 'public', 'pdfjs');
+let pdfjsFiles = 0;
+for (const dir of ['standard_fonts', 'cmaps', 'wasm']) {
+  const from = join(root, 'node_modules', 'pdfjs-dist', dir);
+  if (!existsSync(from)) {
+    console.error(`copy-ocr-assets: missing node_modules/pdfjs-dist/${dir}. Run npm install.`);
+    process.exit(1);
+  }
+  cpSync(from, join(pdfjsOut, dir), { recursive: true });
+  pdfjsFiles += readdirSync(from).length;
+}
+console.log(`copy-ocr-assets: ${pdfjsFiles} pdf.js runtime files -> public/pdfjs`);
