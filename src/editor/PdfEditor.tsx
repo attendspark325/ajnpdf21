@@ -227,7 +227,7 @@ type TableGridModel = { canvas: HTMLCanvasElement; cells: TableCellRegion[]; hor
 type OcrRecognizeResult = { data?: { text?: string; tsv?: string; hocr?: string; blocks?: unknown; words?: unknown; [key: string]: unknown } };
 
 const MAX_FILE_MB = 60;
-const MAX_PAGES = 160;
+const MAX_PAGES = 500;
 const MIN_OBJECT_SIZE = 8;
 const DEFAULT_ZOOM = 1.05;
 const OCR_LANGUAGES = OCR_LANGUAGE_OPTIONS;
@@ -715,6 +715,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const loadingTaskRef = useRef<any>(null);
   const analysedPdfRef = useRef<any>(null);
   const insertingPagesRef = useRef(false);
+  const extractFromRef = useRef<number | null>(null);
   const insertPdfInputRef = useRef<HTMLInputElement>(null);
   const textMeasureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const textEditStartRef = useRef<{ id: string; text: string; width: number; height: number; fontSize: number; horizontalScale: number } | null>(null);
@@ -759,6 +760,11 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const [dragDraft, setDragDraft] = useState<{ startX: number; startY: number; x: number; y: number } | null>(null);
   const [inkDraft, setInkDraft] = useState<number[] | null>(null);
   const [sidewaysSources, setSidewaysSources] = useState<Record<number, boolean>>({});
+  const [guides, setGuides] = useState<{ x?: number; y?: number } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ id: string; left: number; top: number } | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [redactConfirm, setRedactConfirm] = useState<number | null>(null);
+  const confirmedRedactionsRef = useRef("");
   const [penColor, setPenColor] = useState("#1d4ed8");
   const [penWidth, setPenWidth] = useState(2);
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
@@ -776,6 +782,13 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const activePage = useMemo(() => pages.find((page) => page.instanceId === activePageId) ?? pages[0], [pages, activePageId]);
   const viewRotation = (sourceRotation + (activePage?.rotation || 0)) % 360;
   const pageObjects = useMemo(() => objects.filter((item) => item.pageInstanceId === activePage?.instanceId), [objects, activePage?.instanceId]);
+  // Things a moving object can line up with: other objects and the page's text lines.
+  const snapTargets = useMemo(() => {
+    const boxes: Array<{ id: string; x: number; y: number; width: number; height: number }> = pageObjects.filter((item) => !(item.type === "whiteout" && item.sourceHitId)).map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+    const hits = activePage ? textHits[activePage.sourceIndex] ?? [] : [];
+    for (const hit of hits.slice(0, 400)) if (!hit.ocr) boxes.push({ id: hit.id, x: hit.x, y: hit.y, width: hit.width, height: hit.height });
+    return boxes;
+  }, [activePage, pageObjects, textHits]);
   const selectedId = selectedIds.at(-1) ?? null;
   const selectedObject = useMemo(() => objects.find((item) => item.id === selectedId) ?? null, [objects, selectedId]);
   const activeSourceIndex = activePage?.sourceIndex;
@@ -2215,14 +2228,15 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       }
 
       try {
-        const thumbViewport = page.getViewport({ scale: 0.18 });
+        // Large documents get lighter thumbnails to keep memory low.
+        const thumbViewport = page.getViewport({ scale: pdf.numPages > 150 ? 0.12 : 0.18 });
         const thumbCanvas = document.createElement("canvas");
         thumbCanvas.width = Math.max(1, Math.floor(thumbViewport.width));
         thumbCanvas.height = Math.max(1, Math.floor(thumbViewport.height));
         const thumbCtx = thumbCanvas.getContext("2d");
         if (thumbCtx) {
           await page.render({ canvasContext: thumbCtx, canvas: thumbCanvas, viewport: thumbViewport }).promise;
-          if (sourceIndex < 100) thumbMap[sourceIndex] = thumbCanvas.toDataURL("image/jpeg", 0.6);
+          thumbMap[sourceIndex] = thumbCanvas.toDataURL("image/jpeg", pdf.numPages > 150 ? 0.5 : 0.6);
         }
       } catch {
         warnings.push(`page ${sourceIndex + 1} thumbnail skipped`);
@@ -2979,7 +2993,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
    */
   const insertSourcePages = useCallback(async (build: (doc: PDFDocument) => Promise<void>, label: string, replaceActive = false) => {
     const anchor = activePage;
-    if (!fileBytesRef.current || !pdfRef.current || !anchor || insertingPagesRef.current) return;
+    if (!fileBytesRef.current || !pdfRef.current || !anchor) return;
+    if (insertingPagesRef.current) { setStatus("Still adding pages — try again in a moment."); return; }
     insertingPagesRef.current = true;
     setError("");
     setStatus(`Adding ${label}…`);
@@ -3016,7 +3031,13 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       // Let any render that still uses the old document finish first.
       window.setTimeout(() => { void previous?.destroy?.().catch?.(() => undefined); }, 8000);
       setStatus(replaceActive ? "Page straightened." : `Added ${added} page${added === 1 ? "" : "s"}.`);
-      const { textlessPages } = await extractPageModel(pdf, before);
+      // The document is consistent again: further inserts may start while the new pages are analysed.
+      insertingPagesRef.current = false;
+      // If an earlier insert's analysis was cut short by this one, cover its pages too.
+      const from = Math.min(extractFromRef.current ?? before, before);
+      extractFromRef.current = from;
+      const { textlessPages } = await extractPageModel(pdf, from);
+      if (pdfRef.current === pdf) extractFromRef.current = null;
       if (pdfRef.current === pdf && textlessPages.includes(before) && label !== "a blank page") void runOcrForSources([before], true);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Pages could not be added.";
@@ -3292,6 +3313,20 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     }
   }, [addLinkAnnotation, file?.name, makeSearchable, objects, pages, renderSecureRedactedPage, sourceHitById, textHits]);
 
+  /** Redaction destroys content, so the first download with new redactions asks first. */
+  const requestExport = useCallback(() => {
+    const redactions = objects.filter((item) => item.type === "redact");
+    const signature = redactions.map((item) => `${item.id}:${Math.round(item.x)}:${Math.round(item.y)}:${Math.round(item.width)}:${Math.round(item.height)}`).join("|");
+    if (redactions.length && signature !== confirmedRedactionsRef.current) { setRedactConfirm(redactions.length); return; }
+    void exportPdf();
+  }, [exportPdf, objects]);
+
+  const confirmRedactedExport = () => {
+    confirmedRedactionsRef.current = objects.filter((item) => item.type === "redact").map((item) => `${item.id}:${Math.round(item.x)}:${Math.round(item.y)}:${Math.round(item.width)}:${Math.round(item.height)}`).join("|");
+    setRedactConfirm(null);
+    void exportPdf();
+  };
+
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -3300,8 +3335,13 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       if ((event.ctrlKey || event.metaKey) && key === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
       if ((event.ctrlKey || event.metaKey) && key === "y") { event.preventDefault(); redo(); return; }
       if ((event.ctrlKey || event.metaKey) && key === "f") { event.preventDefault(); setSearchOpen(true); return; }
-      if ((event.ctrlKey || event.metaKey) && key === "s") { event.preventDefault(); if (!exporting) void exportPdf(); return; }
+      if ((event.ctrlKey || event.metaKey) && key === "s") { event.preventDefault(); if (!exporting) requestExport(); return; }
       if (typing) return;
+      if (event.key === "?" || (event.shiftKey && key === "/")) { event.preventDefault(); setShortcutsOpen(true); return; }
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        const toolKeys: Record<string, Mode> = { v: "select", t: "text", p: "draw", h: "highlight", r: "rect", w: "whiteout", n: "note" };
+        if (toolKeys[key]) { event.preventDefault(); setMode(toolKeys[key]); if (key !== "v") clearSelection(); return; }
+      }
       if ((event.ctrlKey || event.metaKey) && key === "a") {
         event.preventDefault();
         const textIds = pageObjects.filter((item) => item.type === "text").map((item) => item.id);
@@ -3312,7 +3352,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       else if ((event.ctrlKey || event.metaKey) && key === "v") { event.preventDefault(); pasteClipboard(); }
       else if ((event.ctrlKey || event.metaKey) && key === "d") { event.preventDefault(); duplicateSelected(); }
       else if (event.key === "Delete" || event.key === "Backspace") { if (selectedIds.length) { event.preventDefault(); deleteSelected(); } }
-      else if (event.key === "Escape") { clearSelection(); setMode("select"); }
+      else if (event.key === "Escape") { clearSelection(); setMode("select"); setContextMenu(null); setShortcutsOpen(false); }
       else if (selectedObject && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
         event.preventDefault();
         const amount = event.shiftKey ? 10 : 1;
@@ -3326,7 +3366,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     };
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
-  }, [bulkMakeEditable, clearSelection, copySelected, deleteSelected, duplicateSelected, exporting, exportPdf, pageObjects, pageSize.height, pageSize.width, pasteClipboard, redo, selectedIds.length, selectedObject, undo, updateObject]);
+  }, [bulkMakeEditable, clearSelection, copySelected, deleteSelected, duplicateSelected, exporting, requestExport, pageObjects, pageSize.height, pageSize.width, pasteClipboard, redo, selectedIds.length, selectedObject, undo, updateObject]);
 
   const beginObjectDrag = (event: React.PointerEvent<HTMLDivElement>, item: EditorObject) => {
     if (inlineEditingId === item.id) return;
@@ -3347,11 +3387,33 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       const [localDx, localDy] = viewRotation === 90 ? [screenDy, -screenDx] : viewRotation === 180 ? [-screenDx, -screenDy] : viewRotation === 270 ? [-screenDy, screenDx] : [screenDx, screenDy];
       const dx = localDx / zoom;
       const dy = -localDy / zoom;
-      setObjects((current) => current.map((value) => value.id === item.id ? { ...value, x: clamp(start.x + dx, 0, Math.max(0, pageSize.width - value.width)), y: clamp(start.y + dy, 0, Math.max(0, pageSize.height - value.height)) } as EditorObject : value));
+      let nextX = clamp(start.x + dx, 0, Math.max(0, pageSize.width - item.width));
+      let nextY = clamp(start.y + dy, 0, Math.max(0, pageSize.height - item.height));
+      // Snap edges and centres to the page, other objects and existing text lines (hold Alt to move freely).
+      const guide: { x?: number; y?: number } = {};
+      if (!moveEvent.altKey) {
+        const threshold = 5 / zoom;
+        const snap = (value: number, offsets: number[], targets: number[]) => {
+          let best: { delta: number; line: number } | null = null;
+          for (const offset of offsets) for (const target of targets) {
+            const delta = target - (value + offset);
+            if (Math.abs(delta) <= threshold && (!best || Math.abs(delta) < Math.abs(best.delta))) best = { delta, line: target };
+          }
+          return best;
+        };
+        const others = snapTargets.filter((target) => target.id !== item.id);
+        const sx = snap(nextX, [0, item.width / 2, item.width], [pageSize.width / 2, ...others.flatMap((target) => [target.x, target.x + target.width / 2, target.x + target.width])]);
+        const sy = snap(nextY, [0, item.height / 2, item.height], [pageSize.height / 2, ...others.flatMap((target) => [target.y, target.y + target.height / 2, target.y + target.height])]);
+        if (sx) { nextX += sx.delta; guide.x = sx.line; }
+        if (sy) { nextY += sy.delta; guide.y = sy.line; }
+      }
+      setGuides(guide.x !== undefined || guide.y !== undefined ? guide : null);
+      setObjects((current) => current.map((value) => value.id === item.id ? { ...value, x: nextX, y: nextY } as EditorObject : value));
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      setGuides(null);
       if (moved && historyBeforeMove) {
         setHistory((current) => [...current.slice(-59), historyBeforeMove as Snapshot]);
         setFuture([]);
@@ -3436,7 +3498,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         data-ajn-font-style={item.type === "text" ? (item.italic ? "italic" : "normal") : undefined}
         data-ajn-horizontal-scale={item.type === "text" ? item.horizontalScale.toFixed(4) : undefined}
         data-ajn-style-confidence={item.type === "text" && item.styleConfidence !== undefined ? item.styleConfidence.toFixed(3) : undefined}
-        onPointerDown={(event) => beginObjectDrag(event, item)} onDoubleClick={(event) => { event.stopPropagation(); selectOnly(item.id); if (item.type === "text") setInlineEditingId(item.id); }}
+        onPointerDown={(event) => beginObjectDrag(event, item)} onContextMenu={(event) => { if (internalCover) return; event.preventDefault(); event.stopPropagation(); selectOnly(item.id); setContextMenu({ id: item.id, left: event.clientX, top: event.clientY }); }} onDoubleClick={(event) => { event.stopPropagation(); selectOnly(item.id); if (item.type === "text") setInlineEditingId(item.id); }}
         className={`absolute ${layerClass} ${internalCover ? "pointer-events-none" : `touch-none select-none ${item.type === "text" ? "cursor-text" : "cursor-move"}`} ${selected ? "ring-2 ring-blue-500 ring-offset-1" : ""}`} style={commonStyle}>
         {item.type === "text" && (inlineEditingId === item.id ? (
           <textarea autoFocus wrap="off" value={item.text} placeholder={item.source === "ocr" && !item.text ? "Type replacement…" : undefined} onFocus={() => rememberTextEditStart(item)} onInput={(event) => updateTextValue(item, event.currentTarget.value)} onBlur={() => finishTextEdit(item.id)} onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); finishTextEdit(item.id); } }}
@@ -3725,6 +3787,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       <button type="button" title="Fit page width" onClick={fitToWidth} className="min-w-11 shrink-0 rounded-lg px-1 text-center text-[11px] font-black text-slate-600 hover:bg-slate-100">{Math.round(zoom * 100)}%</button>
       <ToolbarButton title="Zoom in" onClick={() => setZoom((current) => Math.min(2.6, current + 0.1))}><ZoomIn className="h-4 w-4" /></ToolbarButton>
       <span className="flex-1" />
+      <ToolbarButton title="Keyboard shortcuts (?)" onClick={() => setShortcutsOpen(true)}><span className="text-sm font-black leading-none">?</span></ToolbarButton>
       <ToolbarButton title="Options: OCR, smart assist, page tools" active={panelVisible} onClick={() => setPanelOpen((open) => !open)}><SlidersHorizontal className="h-4 w-4" /><span className="lg:hidden">Options</span></ToolbarButton>
     </>
   );
@@ -3764,6 +3827,40 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
 
   return (
     <div data-ajn-editor-shell="true" data-ajn-preview-ready={canvasPreviewReady} data-ajn-page-rotation={viewRotation} data-ajn-workspace-mode={workspaceMode} data-ajn-editor-stage={uploadStage} className="fixed inset-0 z-[70] flex flex-col bg-[radial-gradient(circle_at_top,#eef2ff_0,#e5e7eb_55%)] text-slate-950" role="dialog" aria-modal="true" aria-label={`Editing ${committedEditorFileName}`}>
+      {contextMenu && (() => {
+        const target = objects.find((item) => item.id === contextMenu.id);
+        if (!target) return null;
+        const run = (action: () => void) => () => { setContextMenu(null); action(); };
+        const entry = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100";
+        return <div className="fixed inset-0 z-[400]" onPointerDown={() => setContextMenu(null)} onContextMenu={(event) => { event.preventDefault(); setContextMenu(null); }}>
+          <div role="menu" aria-label="Object actions" data-ajn-context-menu="true" onPointerDown={(event) => event.stopPropagation()} className="absolute w-48 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-2xl backdrop-blur" style={{ left: Math.min(contextMenu.left, window.innerWidth - 200), top: Math.min(contextMenu.top, window.innerHeight - 230) }}>
+            {target.type === "text" && <button type="button" role="menuitem" className={entry} onClick={run(() => { selectOnly(target.id); setInlineEditingId(target.id); })}><Type className="h-4 w-4" />Edit text</button>}
+            <button type="button" role="menuitem" className={entry} onClick={run(duplicateSelected)}><Plus className="h-4 w-4" />Duplicate</button>
+            <button type="button" role="menuitem" className={entry} onClick={run(copySelected)}><Copy className="h-4 w-4" />Copy</button>
+            <button type="button" role="menuitem" className={entry} onClick={run(() => moveLayer(1))}><ArrowUpToLine className="h-4 w-4" />Bring forward</button>
+            <button type="button" role="menuitem" className={entry} onClick={run(() => moveLayer(-1))}><ArrowDownToLine className="h-4 w-4" />Send backward</button>
+            <button type="button" role="menuitem" className={`${entry} text-red-700 hover:bg-red-50`} onClick={run(deleteSelected)}><Trash2 className="h-4 w-4" />Delete</button>
+          </div>
+        </div>;
+      })()}
+      {redactConfirm !== null && <div className="fixed inset-0 z-[400] grid place-items-center bg-slate-900/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Confirm redaction">
+        <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+          <div className="flex items-center gap-2 text-red-700"><ShieldCheck className="h-5 w-5" /><h2 className="text-sm font-black">Redaction is permanent</h2></div>
+          <p className="mt-2 text-xs leading-5 text-slate-600">{redactConfirm} area{redactConfirm === 1 ? "" : "s"} will be blacked out. Pages with redactions are saved as images, so the hidden text cannot be copied, searched or recovered. Your original file is not changed.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <button type="button" onClick={() => setRedactConfirm(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700">Cancel</button>
+            <button type="button" autoFocus onClick={confirmRedactedExport} className="rounded-xl bg-red-600 px-4 py-2 text-xs font-black text-white hover:bg-red-700">Redact &amp; download</button>
+          </div>
+        </div>
+      </div>}
+      {shortcutsOpen && <div className="fixed inset-0 z-[400] grid place-items-center bg-slate-900/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onPointerDown={() => setShortcutsOpen(false)}>
+        <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="flex items-center justify-between"><h2 className="text-sm font-black text-slate-900">Keyboard shortcuts</h2><button type="button" aria-label="Close" onClick={() => setShortcutsOpen(false)} className="rounded-lg p-1 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
+            {[["Ctrl Z / Ctrl Y", "Undo / redo"], ["Ctrl S", "Download PDF"], ["Ctrl F", "Find and replace"], ["Ctrl C / Ctrl V / Ctrl D", "Copy / paste / duplicate"], ["Ctrl A", "Select all text on the page"], ["Delete", "Delete selection"], ["Arrows (Shift = 10pt)", "Nudge selection"], ["Alt while dragging", "Move without snapping"], ["V T P H R W N", "Select, text, pen, highlight, rectangle, white-out, comment"], ["Esc", "Finish editing / back to select"], ["?", "Show this list"]].map(([keys, what]) => <React.Fragment key={keys}><dt><kbd className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">{keys}</kbd></dt><dd className="text-slate-600">{what}</dd></React.Fragment>)}
+          </dl>
+        </div>
+      </div>}
       {signatureOpen && <SignaturePad onClose={() => setSignatureOpen(false)} onInsert={addSignature} />}
       {cropOpen && selectedImage && <CropDialog src={selectedImage.dataUrl} onCancel={() => setCropOpen(false)} onApply={(crop) => void applyCrop(crop)} />}
       <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(event) => { const picked = event.target.files?.[0]; if (picked) { if (selectedObject?.type === "image") void replaceSelectedImageFile(picked); else void addImage(picked); } event.currentTarget.value = ""; }} />
@@ -3779,7 +3876,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           {!pdfEngineReady && <button type="button" data-ajn-retry-editor-engine="true" onClick={retryEditorEngine} disabled={loading} className="inline-flex h-9 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 text-[10px] font-black text-amber-800 hover:bg-amber-100 disabled:opacity-50">{loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />} Retry</button>}
           <ToolbarButton title="Undo (Ctrl+Z)" disabled={!history.length} onClick={undo}><Undo2 className="h-4 w-4" /></ToolbarButton>
           <ToolbarButton title="Redo (Ctrl+Y)" disabled={!future.length} onClick={redo}><Redo2 className="h-4 w-4" /></ToolbarButton>
-          <button type="button" aria-label="Download PDF" data-ajn-download-pdf="true" disabled={exporting || loading || !canvasPreviewReady || !pdfEngineReady} onClick={() => void exportPdf()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3 text-xs font-bold text-white shadow-[0_8px_20px_rgba(37,99,235,.28)] transition hover:brightness-110 active:scale-[.98] disabled:opacity-50 sm:px-4">{exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="hidden sm:inline">Download PDF</span><span className="sm:hidden">Save</span></button>
+          <button type="button" aria-label="Download PDF" data-ajn-download-pdf="true" disabled={exporting || loading || !canvasPreviewReady || !pdfEngineReady} onClick={requestExport} className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3 text-xs font-bold text-white shadow-[0_8px_20px_rgba(37,99,235,.28)] transition hover:brightness-110 active:scale-[.98] disabled:opacity-50 sm:px-4">{exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="hidden sm:inline">Download PDF</span><span className="sm:hidden">Save</span></button>
         </div>
         <div className="hidden items-center gap-1 overflow-x-auto border-t border-slate-100/80 px-4 py-1.5 [scrollbar-width:none] lg:flex" role="toolbar" aria-label="Editing tools">{toolsRow}</div>
         {searchOpen && <div className="border-t border-slate-100 bg-slate-50/80 px-3 py-2 sm:px-4">
@@ -3832,6 +3929,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
               })}
               {mode === "select" && showImageHits && currentImageHits.filter((hit) => !convertedSourceIds.has(hit.id)).map((hit) => <button key={hit.id} type="button" title="Edit existing image" aria-label="Edit existing image" onClick={(event) => { event.stopPropagation(); void replaceImageHit(hit); }} className="absolute z-[11] border border-dashed border-emerald-500 bg-emerald-300/5 hover:bg-emerald-300/15" style={{ left: hit.x * zoom, top: (pageSize.height - hit.y - hit.height) * zoom, width: hit.width * zoom, height: hit.height * zoom }} />)}
               {pageObjects.map(renderObject)}
+              {guides?.x !== undefined && <div data-ajn-guide="x" className="pointer-events-none absolute inset-y-0 z-[90] w-px bg-fuchsia-500" style={{ left: guides.x * zoom }} />}
+              {guides?.y !== undefined && <div data-ajn-guide="y" className="pointer-events-none absolute inset-x-0 z-[90] h-px bg-fuchsia-500" style={{ top: (pageSize.height - guides.y) * zoom }} />}
               {inkDraft && inkDraft.length >= 2 && <svg data-ajn-ink-draft="true" className="pointer-events-none absolute inset-0 z-50 h-full w-full overflow-visible" viewBox={`0 0 ${pageSize.width} ${pageSize.height}`}><polyline points={inkDraft.map((value, index) => (index % 2 ? pageSize.height - value : value).toFixed(1)).join(" ")} fill="none" stroke={penColor} strokeWidth={penWidth} strokeLinecap="round" strokeLinejoin="round" /></svg>}
               {draftRect && <div className={`pointer-events-none absolute z-50 border-2 border-dashed ${mode === "redact" ? "border-red-600 bg-black/20" : mode === "ocrRegion" ? "border-violet-500 bg-violet-100/25" : mode === "link" ? "border-cyan-500 bg-cyan-100/20" : "border-blue-500 bg-blue-100/20"}`} style={draftRect} />}
             </div>
