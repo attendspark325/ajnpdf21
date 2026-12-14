@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #DC2626;
+  --color-brand-hover: #B91C1C;
+  --color-brand-pressed: #991B1B;
+  --color-brand-tint: #FEF2F2;
+  --color-brand-tint-border: #FECACA;
+
+  --color-error-bg: #FFFAEB;
+  --color-error-border: #FEDF89;
+  --color-error-text: #B54708;
+
+  --color-info-bg: #F0F9FF;
+  --color-info-border: #B9E6FE;
+  --color-info-text: #026AA2;
+}
+
+:root {
+  --brand-primary: #DC2626;
+  --brand-hover: #B91C1C;
+  --brand-pressed: #991B1B;
+  --brand-tint: #FEF2F2;
+  --brand-tint-border: #FECACA;
+
+  --error-bg: #FFFAEB;
+  --error-border: #FEDF89;
+  --error-text: #B54708;
+
+  --info-bg: #F0F9FF;
+  --info-border: #B9E6FE;
+  --info-text: #026AA2;
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: #F9FAFB;
+    color: #111827;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Collapse manual ad units that AdSense could not fill (never show empty ad boxes). */
+.ajn-ad:has(ins.adsbygoogle[data-ad-status='unfilled']) {
+  display: none;
+}

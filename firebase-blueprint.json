@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "CMS-managed blog guide authored by Anjan Kumar for AJN PDF.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 180
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Compression", "Merge & Split", "Convert", "Mobile PDF", "Privacy & Safety"]
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "metaDescription": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 150000
+        },
+        "faq": {
+          "type": "array",
+          "description": "Bounded FAQ entries (max 20) with question and answer maps."
+        },
+        "relatedToolPath": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "relatedToolName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"]
+        },
+        "author": {
+          "type": "string",
+          "enum": ["Anjan Kumar"],
+          "maxLength": 60
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "publishedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "modifiedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAtServer": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "category",
+        "excerpt",
+        "metaDescription",
+        "content",
+        "faq",
+        "relatedToolPath",
+        "relatedToolName",
+        "status",
+        "author",
+        "authorUid",
+        "modifiedAt",
+        "createdAt",
+        "updatedAtServer"
+      ]
+    },
+    "DailyStat": {
+      "title": "DailyStat",
+      "description": "Privacy-friendly aggregate daily pageview counts without IP or user-agent data.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "page": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "views": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["date", "page", "views", "updatedAt"]
+    },
+    "ToolStat": {
+      "title": "ToolStat",
+      "description": "Privacy-friendly aggregate daily PDF tool run counts without filenames or file content.",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tool": {
+          "type": "string",
+          "enum": ["merge-pdf", "split-pdf", "compress-pdf", "jpg-to-pdf", "pdf-to-jpg", "text-to-pdf"]
+        },
+        "runs": {
+          "type": "integer"
+        },
+        "filesCount": {
+          "type": "integer"
+        },
+        "pagesCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["date", "tool", "runs", "filesCount", "pagesCount", "updatedAt"]
+    },
+    "AdminActivity": {
+      "title": "AdminActivity",
+      "description": "Immutable admin audit trail for CMS publishing and edits.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "entityType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "entityRef": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["action", "entityType", "summary", "actorUid", "createdAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicit admin allowlist documents indexed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "CMS blog posts; published posts are publicly readable while drafts are strictly admin-only."
+    },
+    "/daily_stats/{statId}": {
+      "schema": { "$ref": "#/entities/DailyStat" },
+      "description": "Aggregate daily pageviews readable and writable only by authenticated admins."
+    },
+    "/tool_stats/{statId}": {
+      "schema": { "$ref": "#/entities/ToolStat" },
+      "description": "Aggregate daily PDF tool usage counters readable and writable only by authenticated admins."
+    },
+    "/admin_activity/{activityId}": {
+      "schema": { "$ref": "#/entities/AdminActivity" },
+      "description": "Append-only admin activity audit log."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin role documents checked alongside bootstrapped verified admin email."
+    }
+  }
+}

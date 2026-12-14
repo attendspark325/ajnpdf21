@@ -1,0 +1,6 @@
+{
+  "name": "AJN PDF",
+  "description": "Free client-side online PDF toolkit to merge, split, compress, and convert PDFs privately in your browser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

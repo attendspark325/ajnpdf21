@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AJN PDF – Free Online PDF Tools</title>
+    <meta
+      name="description"
+      content="Edit, sign, merge, split, compress and convert PDF files free in your browser. Files never leave your device."
+    />
+    <meta property="og:title" content="AJN PDF – Free Online PDF Tools" />
+    <meta
+      property="og:description"
+      content="Edit, sign, merge, split, compress and convert PDF files free in your browser. Files never leave your device."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AJN PDF" />
+    <meta property="og:image" content="https://www.ajnpdf.com/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://www.ajnpdf.com/og-image.png" />
+    <meta name="theme-color" content="#DC2626" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+      <script>
+      /* Respect the visitor's advertising choice before any ad request is made:
+         without consent for advertising, AdSense serves non-personalized ads only. */
+      (function () {
+        var personalized = false;
+        try {
+          var c = JSON.parse(localStorage.getItem('ajn_pdf_cookie_consent') || 'null');
+          personalized = !!(c && c.advertising === true);
+        } catch (e) {}
+        window.adsbygoogle = window.adsbygoogle || [];
+        window.adsbygoogle.requestNonPersonalizedAds = personalized ? 0 : 1;
+      })();
+    </script>
+  </head>
+  <body class="bg-gray-50 text-gray-900 antialiased selection:bg-[#FEF2F2] selection:text-[#991B1B]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
