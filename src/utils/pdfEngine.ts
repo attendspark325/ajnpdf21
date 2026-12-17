@@ -954,7 +954,7 @@ export async function compressPdfFile(
     const outDoc = await PDFDocument.create();
 
     // In manual mode, calibrate the best quality tier that fits the target byte budget
-    let targetBytes = options.targetSizeBytes;
+    const targetBytes = options.targetSizeBytes;
     let accumulatedImageBytes = 0;
 
     if (options.mode === 'manual' && targetBytes && targetBytes > 0) {

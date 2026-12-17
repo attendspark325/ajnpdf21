@@ -75,8 +75,6 @@ async function loadModel(zip: JSZip): Promise<Model> {
     slides.push({ path: rel.target, doc, rels, layout, layoutRels, master, masterRels });
   }
   const colors: Record<string, string> = { dk1: '#000000', lt1: '#ffffff', dk2: '#44546a', lt2: '#e7e6e6', accent1: '#4472c4', accent2: '#ed7d31', accent3: '#a5a5a5', accent4: '#ffc000', accent5: '#5b9bd5', accent6: '#70ad47', hlink: '#0563c1' };
-  let major: string | undefined;
-  let minor: string | undefined;
   const theme = themePath ? await readXml(zip, themePath) : null;
   const scheme = theme?.getElementsByTagName('a:clrScheme')[0];
   for (const el of Array.from(scheme?.children ?? [])) {
@@ -86,8 +84,8 @@ async function loadModel(zip: JSZip): Promise<Model> {
     const value = srgb ?? sys;
     if (isHex(value)) colors[name] = `#${value}`;
   }
-  major = theme?.getElementsByTagName('a:majorFont')[0]?.getElementsByTagName('a:latin')[0]?.getAttribute('typeface') ?? undefined;
-  minor = theme?.getElementsByTagName('a:minorFont')[0]?.getElementsByTagName('a:latin')[0]?.getAttribute('typeface') ?? undefined;
+  const major = theme?.getElementsByTagName('a:majorFont')[0]?.getElementsByTagName('a:latin')[0]?.getAttribute('typeface') ?? undefined;
+  const minor = theme?.getElementsByTagName('a:minorFont')[0]?.getElementsByTagName('a:latin')[0]?.getAttribute('typeface') ?? undefined;
   return { presPath, pres, slides, width, height, theme: { colors, major, minor }, media };
 }
 

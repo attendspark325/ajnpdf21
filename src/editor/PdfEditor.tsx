@@ -13,9 +13,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { LineCapStyle, PDFDocument, PDFHexString, PDFName, PDFString, concatTransformationMatrix, degrees, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, ChevronDown, ChevronUp, Circle, Copy,
-  Download, Eraser, FileText, Highlighter, ImagePlus, Italic, Layers3, Link2, Loader2,
-  MousePointer2, PenTool, Plus, Redo2, RotateCcw, RotateCw, Save, ScanText, Table2,
-  Search, ShieldCheck, Square, Trash2, Type, Underline, Undo2, UploadCloud, X, ZoomIn, ZoomOut,
+  Download, Eraser, Highlighter, ImagePlus, Italic, Layers3, Link2, Loader2,
+  MousePointer2, PenTool, Plus, Redo2, RotateCcw, RotateCw, Save, ScanText,
+  Search, ShieldCheck, Square, Trash2, Type, Underline, Undo2, X, ZoomIn, ZoomOut,
   ArrowDownToLine, ArrowUpToLine, Crop, FilePlus2, FileUp, PenLine, ScanLine, StickyNote, FlipHorizontal2, FlipVertical2, MoreHorizontal, SlidersHorizontal, Sparkles, Strikethrough, Wand2,
 } from "lucide-react";
 import { downloadBlob, getPdfJs } from "../utils/pdfEngine";
@@ -555,7 +555,7 @@ const imageHitsFromOperators = async (page: any, sourceIndex: number): Promise<I
   }
 };
 
-const isPageBackgroundImageHit = (hit: ImageHit, pageWidth: number, pageHeight: number, _nativeTextCount = 0) => {
+const isPageBackgroundImageHit = (hit: ImageHit, pageWidth: number, pageHeight: number) => {
   if (pageWidth <= 0 || pageHeight <= 0) return false;
   const widthRatio = hit.width / pageWidth;
   const heightRatio = hit.height / pageHeight;
@@ -755,7 +755,6 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const [future, setFuture] = useState<Snapshot[]>([]);
   const [clipboard, setClipboard] = useState<EditorObject | null>(null);
   const [signatureOpen, setSignatureOpen] = useState(false);
-  const [restoreRecord, setRestoreRecord] = useState<RestoreRecord | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [dragDraft, setDragDraft] = useState<{ startX: number; startY: number; x: number; y: number } | null>(null);
   const [inkDraft, setInkDraft] = useState<number[] | null>(null);
@@ -774,7 +773,6 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const [showTableGuides, setShowTableGuides] = useState(true);
   const [hoveredTextHitId, setHoveredTextHitId] = useState<string | null>(null);
   const [activatingTextHitId, setActivatingTextHitId] = useState<string | null>(null);
-  const [dropActive, setDropActive] = useState(false);
   const [previewRendering, setPreviewRendering] = useState(false);
   const [previewError, setPreviewError] = useState("");
   const [previewRenderNonce, setPreviewRenderNonce] = useState(0);
@@ -875,7 +873,10 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     setObjects(cloneObjects(previous.objects));
     setPages(clonePages(previous.pages));
     clearSelection();
-    if (!previous.pages.some((page) => page.instanceId === activePageId)) setActivePageId(previous.pages[0]?.instanceId ?? "");
+    // Show a page that comes back, otherwise keep the current page when it still exists.
+    const returned = previous.pages.find((page) => !before.pages.some((value) => value.instanceId === page.instanceId));
+    if (returned) setActivePageId(returned.instanceId);
+    else if (!previous.pages.some((page) => page.instanceId === activePageId)) setActivePageId(previous.pages[0]?.instanceId ?? "");
   }, [activePageId, clearSelection, history, snapshot]);
 
   const redo = useCallback(() => {
@@ -887,7 +888,10 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     setObjects(cloneObjects(next.objects));
     setPages(clonePages(next.pages));
     clearSelection();
-    if (!next.pages.some((page) => page.instanceId === activePageId)) setActivePageId(next.pages[0]?.instanceId ?? "");
+    // Show a page that comes back, otherwise keep the current page when it still exists.
+    const returned = next.pages.find((page) => !before.pages.some((value) => value.instanceId === page.instanceId));
+    if (returned) setActivePageId(returned.instanceId);
+    else if (!next.pages.some((page) => page.instanceId === activePageId)) setActivePageId(next.pages[0]?.instanceId ?? "");
   }, [activePageId, clearSelection, future, snapshot]);
 
   const updateObject = useCallback((id: string, patch: Partial<EditorObject>, recordHistory = true) => {
@@ -1988,7 +1992,6 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     ocrWorkerRef.current = null;
     if (worker) void terminateOcrWorkerSafely(worker);
     setOcrBusy(false);
-    setRestoreRecord(null);
     setHoveredTextHitId(null);
     setStatus("OCR stopped — you can retry the current page.");
   }, []);
@@ -2306,8 +2309,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       try {
         const baseViewport = page.getViewport({ scale: 1, rotation: 0 });
         rawImageHits = await imageHitsFromOperators(page, sourceIndex);
-        hasPageRaster = rawImageHits.some((hit) => isPageBackgroundImageHit(hit, baseViewport.width, baseViewport.height, hits.length));
-        imageMap[sourceIndex] = rawImageHits.filter((hit) => !isPageBackgroundImageHit(hit, baseViewport.width, baseViewport.height, hits.length));
+        hasPageRaster = rawImageHits.some((hit) => isPageBackgroundImageHit(hit, baseViewport.width, baseViewport.height));
+        imageMap[sourceIndex] = rawImageHits.filter((hit) => !isPageBackgroundImageHit(hit, baseViewport.width, baseViewport.height));
       } catch {
         imageMap[sourceIndex] = [];
         warnings.push(`page ${sourceIndex + 1} image analysis skipped`);
@@ -2403,7 +2406,6 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         const restored = await sanitizeRestoredObjectsForPdf(restore.objects, initialPages, pdf, restore.schemaVersion !== 70);
         if (!current()) return false;
         setObjects(restored);
-        setRestoreRecord(null);
       }
       setPages(initialPages);
       setActivePageId(initialPages[0].instanceId);
@@ -2475,12 +2477,6 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     }
     void openFile(retryFile);
   }, [file, openFile, pendingPdf]);
-
-  const restoreSession = async () => {
-    if (!restoreRecord) return;
-    const restoredFile = new File([restoreRecord.fileBlob], restoreRecord.fileName, { type: "application/pdf", lastModified: restoreRecord.fileLastModified });
-    await openFile(restoredFile, restoreRecord);
-  };
 
   useEffect(() => {
     if (!activePage || !pdfRef.current) {
@@ -3311,7 +3307,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     } finally {
       setExporting(false);
     }
-  }, [addLinkAnnotation, file?.name, makeSearchable, objects, pages, renderSecureRedactedPage, sourceHitById, textHits]);
+  }, [addLinkAnnotation, addNoteAnnotation, file?.name, makeSearchable, objects, pages, renderSecureRedactedPage, sourceHitById, textHits]);
 
   /** Redaction destroys content, so the first download with new redactions asks first. */
   const requestExport = useCallback(() => {
@@ -3563,7 +3559,6 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     setStatus("");
     setError("");
     setOcrBusy(false);
-    setRestoreRecord(null);
     setHoveredTextHitId(null);
     setActivatingTextHitId(null);
     // Unsaved edits stay recoverable from the Edit PDF page ("Continue editing").
@@ -3778,7 +3773,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       <ToolbarButton title="Rectangle" active={mode === "rect"} onClick={() => setMode("rect")}><Square className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Ellipse" active={mode === "ellipse"} onClick={() => setMode("ellipse")}><Circle className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Add link area" active={mode === "link"} onClick={() => setMode("link")}><Link2 className="h-4 w-4" /></ToolbarButton>
-      <ToolbarButton title="Freehand pen (draw)" active={mode === "draw"} onClick={() => { setMode(mode === "draw" ? "select" : "draw"); clearSelection(); }}><PenLine className="h-4 w-4" /></ToolbarButton>
+      <ToolbarButton title="Freehand pen (draw)" active={mode === "draw"} onClick={() => { const next = mode === "draw" ? "select" : "draw"; setMode(next); clearSelection(); if (next === "draw" && window.innerWidth >= 1024) setPanelOpen(true); }}><PenLine className="h-4 w-4" /></ToolbarButton>
       <ToolbarButton title="Add comment (sticky note)" active={mode === "note"} onClick={() => setMode("note")}><StickyNote className="h-4 w-4" /></ToolbarButton>
       <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" />
       <ToolbarButton title="Copy selected" disabled={!selectedObject} onClick={copySelected}><Copy className="h-4 w-4" /></ToolbarButton>
@@ -3940,7 +3935,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         </section>
 
         <aside className={`${panelVisible ? "fixed inset-x-0 bottom-0 z-[125] max-h-[60vh] animate-[ajnSheet_.18s_ease-out] rounded-t-3xl border-t shadow-[0_-18px_50px_rgba(15,23,42,.18)]" : "hidden"} overflow-y-auto border-slate-200 bg-white/95 p-4 backdrop-blur-xl lg:static lg:z-auto lg:block lg:max-h-none lg:animate-none lg:rounded-none lg:border-l lg:border-t-0 lg:border-white/60 lg:bg-white/75 lg:shadow-none`} aria-label="Options">
-          <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-3 flex items-center justify-between border-b border-slate-100 bg-white/90 px-4 py-3 backdrop-blur"><p className="text-xs font-bold uppercase tracking-[.12em] text-slate-500">{selectedText ? "Text" : selectedImage ? "Image" : selectedObject ? "Shape" : "Document"}</p><button type="button" aria-label="Close panel" onClick={() => setPanelOpen(false)} className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"><X className="h-4 w-4" /></button>{selectedIds.length > 0 && <button type="button" aria-label="Clear selection" onClick={clearSelection} className="hidden rounded-lg p-2 hover:bg-slate-100 lg:block"><X className="h-4 w-4" /></button>}</div>
+          <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-3 flex items-center justify-between border-b border-slate-100 bg-white/90 px-4 py-3 backdrop-blur"><p className="text-xs font-bold uppercase tracking-[.12em] text-slate-500">{selectedText ? "Text" : selectedImage ? "Image" : selectedObject?.type === "ink" ? "Drawing" : selectedObject?.type === "note" ? "Comment" : selectedObject?.type === "link" ? "Link" : selectedObject?.type === "redact" ? "Redaction" : selectedObject ? "Shape" : mode === "draw" ? "Pen" : "Document"}</p><button type="button" aria-label="Close panel" onClick={() => setPanelOpen(false)} className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"><X className="h-4 w-4" /></button>{selectedIds.length > 0 && <button type="button" aria-label="Clear selection" onClick={clearSelection} className="hidden rounded-lg p-2 hover:bg-slate-100 lg:block"><X className="h-4 w-4" /></button>}</div>
 
           {!selectedObject && <div className="space-y-4">
             <div className="space-y-2" data-ajn-ocr-panel="true">
