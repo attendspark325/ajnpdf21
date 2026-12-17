@@ -89,7 +89,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'edit',
     group: 'Edit & Sign',
-    isNew: true,
     name: 'Edit PDF',
     shortName: 'Edit PDF',
     path: '/edit-pdf',
@@ -99,7 +98,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'sign',
     group: 'Edit & Sign',
-    isNew: true,
     name: 'Sign PDF',
     shortName: 'Sign PDF',
     path: '/sign-pdf',
@@ -163,7 +161,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'organize',
     group: 'Organize',
-    isNew: true,
     name: 'Organize PDF',
     shortName: 'Organize PDF',
     path: '/organize-pdf',
@@ -173,7 +170,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'rotate',
     group: 'Organize',
-    isNew: true,
     name: 'Rotate PDF',
     shortName: 'Rotate PDF',
     path: '/rotate-pdf',
@@ -183,7 +179,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'watermark',
     group: 'Edit & Sign',
-    isNew: true,
     name: 'Watermark PDF',
     shortName: 'Watermark PDF',
     path: '/watermark-pdf',
@@ -193,7 +188,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'page-numbers',
     group: 'Edit & Sign',
-    isNew: true,
     name: 'Add Page Numbers',
     shortName: 'Page Numbers',
     path: '/add-page-numbers',
@@ -203,7 +197,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'resize-image',
     group: 'Optimize',
-    isNew: true,
     name: 'Resize Image to KB',
     shortName: 'Resize Image to KB',
     path: '/resize-image-to-kb',
@@ -213,7 +206,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'fill-form',
     group: 'Edit & Sign',
-    isNew: true,
     name: 'Fill PDF Form',
     shortName: 'Fill Form',
     path: '/fill-pdf-form',
@@ -223,7 +215,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'scan',
     group: 'Convert',
-    isNew: true,
     name: 'Scan to PDF',
     shortName: 'Scan to PDF',
     path: '/scan-to-pdf',
@@ -233,7 +224,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'protect',
     group: 'Security',
-    isNew: true,
     name: 'Protect PDF',
     shortName: 'Protect PDF',
     path: '/protect-pdf',
@@ -243,7 +233,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'unlock',
     group: 'Security',
-    isNew: true,
     name: 'Unlock PDF',
     shortName: 'Unlock PDF',
     path: '/unlock-pdf',
@@ -253,7 +242,6 @@ export const TOOLS_LIST: ToolSummary[] = [
   {
     id: 'ocr',
     group: 'Convert',
-    isNew: true,
     name: 'OCR PDF',
     shortName: 'OCR PDF',
     path: '/ocr-pdf',
@@ -302,7 +290,7 @@ export const TOOLS_LIST: ToolSummary[] = [
   },
   {
     id: 'translate',
-    group: 'Edit & Sign',
+    group: 'Convert',
     isNew: true,
     name: 'Translate PDF',
     shortName: 'Translate PDF',

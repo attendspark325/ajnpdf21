@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'framer-motion';
 import { Menu, X, ChevronDown } from 'lucide-react';
-import { NAV_LINKS, SITE_CONFIG, TOOLS_LIST } from '../config/site';
+import { NAV_LINKS, SITE_CONFIG, TOOL_GROUPS, TOOLS_LIST } from '../config/site';
 import { CookieBanner } from './CookieBanner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ToolIcon } from './ToolIcon';
@@ -51,12 +51,17 @@ function SocialIcon({ network }: { network: SocialKey }) {
   );
 }
 
+const navItem = 'px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors';
+const navActive = 'bg-brand-tint text-brand-hover';
+const navIdle = 'text-gray-600 hover:text-gray-900 hover:bg-gray-100';
+
 export function Layout({ children }: { children?: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLElement>(null);
   const location = useLocation();
+  const isToolPage = TOOLS_LIST.some((tool) => location.pathname === tool.path);
 
   useEffect(() => {
     setHasMounted(true);
@@ -116,15 +121,15 @@ export function Layout({ children }: { children?: React.ReactNode }) {
       <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
         <div className="min-h-screen flex flex-col bg-gray-50 text-gray-900">
-          {/* Sticky Header */}
-          <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          {/* Sticky header: logo left, menu centred, main action right */}
+          <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-gray-200" ref={dropdownRef}>
+            <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr]">
               <Link
                 to="/"
-                className="inline-flex items-center gap-2.5 font-bold text-lg tracking-tight text-gray-900 whitespace-nowrap shrink-0 rounded-lg"
+                className="inline-flex items-center gap-2.5 font-bold text-lg tracking-tight text-gray-900 whitespace-nowrap shrink-0 rounded-lg justify-self-start"
               >
                 <span className="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center shrink-0">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current" strokeWidth="2.2">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current" strokeWidth="2.2" aria-hidden="true">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                     <polyline points="14 2 14 8 20 8" />
                   </svg>
@@ -132,99 +137,103 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                 <span>{SITE_CONFIG.name}</span>
               </Link>
 
-              <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-0.5 xl:gap-1">
-                <NavLink
-                  to="/"
-                  end
-                  className={({ isActive }) =>
-                    `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
-                      isActive ? 'bg-brand-tint text-brand-hover' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                    }`
-                  }
-                >
+              <nav aria-label="Primary navigation" className="hidden lg:flex items-center justify-center gap-1">
+                <NavLink to="/" end className={({ isActive }) => `${navItem} ${isActive ? navActive : navIdle}`}>
                   Home
                 </NavLink>
-
-                {/* Tools Dropdown */}
-                <div className="relative" ref={dropdownRef}>
-                  <button
-                    type="button"
-                    onClick={() => setToolsDropdownOpen((prev) => !prev)}
-                    aria-expanded={toolsDropdownOpen}
-                    aria-haspopup="true"
-                    className="px-2.5 xl:px-3 py-2 rounded-xl text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <span>Tools</span>
-                    <ChevronDown className={`w-4 h-4 transition-transform ${toolsDropdownOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-                  </button>
-
-                  <AnimatePresence>
-                    {toolsDropdownOpen && (
-                      <m.div
-                        initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.98 }}
-                        transition={{ duration: 0.15, ease: 'easeOut' }}
-                        className="absolute left-0 mt-2 w-[min(40rem,90vw)] max-h-[75vh] overflow-y-auto rounded-2xl bg-white shadow-lg border border-gray-200 p-2 z-50 focus:outline-none"
-                      >
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-0.5">
-                        {TOOLS_LIST.map((tool) => (
-                          <Link
-                            key={tool.id}
-                            to={tool.path}
-                            onClick={() => setToolsDropdownOpen(false)}
-                            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-gray-700 hover:bg-brand-tint hover:text-brand-hover transition-colors"
-                          >
-                            <span className="w-8 h-8 rounded-xl bg-brand-tint text-brand-hover flex items-center justify-center shrink-0">
-                              <ToolIcon id={tool.id} className="w-4 h-4" />
-                            </span>
-                            <div>
-                              <p className="font-semibold text-gray-900">{tool.name}</p>
-                              <p className="text-xs text-gray-500 truncate max-w-[200px]">{tool.description}</p>
-                            </div>
-                          </Link>
-                        ))}
-                        </div>
-                        <Link
-                          to="/tools"
-                          onClick={() => setToolsDropdownOpen(false)}
-                          className="mt-1 flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-gray-50 text-sm font-semibold text-brand hover:bg-brand-tint transition-colors"
-                        >
-                          View all {TOOLS_LIST.length} tools
-                        </Link>
-                      </m.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
+                <button
+                  type="button"
+                  onClick={() => setToolsDropdownOpen((prev) => !prev)}
+                  aria-expanded={toolsDropdownOpen}
+                  aria-controls="tools-menu"
+                  className={`${navItem} inline-flex items-center gap-1.5 ${toolsDropdownOpen || isToolPage ? navActive : navIdle}`}
+                >
+                  <span>Tools</span>
+                  <ChevronDown className={`w-4 h-4 transition-transform ${toolsDropdownOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
                 {NAV_LINKS.filter((l) => l.path !== '/').map((link) => (
-                  <NavLink
-                    key={link.path}
-                    to={link.path}
-                    className={({ isActive }) =>
-                      `px-2.5 xl:px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
-                        isActive ? 'bg-brand-tint text-brand-hover' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                      }`
-                    }
-                  >
+                  <NavLink key={link.path} to={link.path} className={({ isActive }) => `${navItem} ${isActive ? navActive : navIdle}`}>
                     {link.label}
                   </NavLink>
                 ))}
               </nav>
 
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                aria-label="Open navigation menu"
-                aria-expanded={mobileMenuOpen}
-                className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-gray-700 hover:bg-gray-100 transition-colors"
-              >
-                <Menu className="w-6 h-6" aria-hidden="true" />
-              </button>
+              <div className="flex items-center justify-end gap-2 justify-self-end">
+                <Link
+                  to="/edit-pdf"
+                  className="hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap"
+                >
+                  <ToolIcon id="edit" className="w-4 h-4" />
+                  Edit a PDF
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open navigation menu"
+                  aria-expanded={mobileMenuOpen}
+                  className="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-gray-700 hover:bg-gray-100 transition-colors"
+                >
+                  <Menu className="w-6 h-6" aria-hidden="true" />
+                </button>
+              </div>
             </div>
-          </header>
 
-          {/* Mobile Slide-In Drawer */}
+            {/* Tools panel: full width under the header, centred, grouped by task */}
+            <AnimatePresence>
+              {toolsDropdownOpen && (
+                <m.div
+                  id="tools-menu"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.15, ease: 'easeOut' }}
+                  className="hidden lg:block absolute inset-x-0 top-full border-b border-gray-200 bg-white shadow-xl"
+                  data-tools-menu
+                >
+                  <div className="max-w-6xl mx-auto px-6 py-6 max-h-[calc(100vh-5rem)] overflow-y-auto">
+                    <div className="grid grid-cols-3 xl:grid-cols-5 gap-x-6 gap-y-6">
+                      {TOOL_GROUPS.map((group) => (
+                        <div key={group}>
+                          <p className="px-2 mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-400">{group}</p>
+                          <ul className="space-y-0.5">
+                            {TOOLS_LIST.filter((tool) => tool.group === group).map((tool) => (
+                              <li key={tool.id}>
+                                <Link
+                                  to={tool.path}
+                                  onClick={() => setToolsDropdownOpen(false)}
+                                  className={`group flex items-start gap-2.5 rounded-xl px-2 py-2 transition-colors ${location.pathname === tool.path ? 'bg-brand-tint' : 'hover:bg-gray-50'}`}
+                                >
+                                  <span className="mt-0.5 w-7 h-7 rounded-lg bg-brand-tint text-brand-hover flex items-center justify-center shrink-0">
+                                    <ToolIcon id={tool.id} className="w-3.5 h-3.5" />
+                                  </span>
+                                  <span className="min-w-0">
+                                    <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 group-hover:text-brand-hover">
+                                      {tool.name}
+                                      {tool.isNew && <span className="rounded-full bg-emerald-50 px-1.5 py-px text-[10px] font-bold text-emerald-700">New</span>}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs leading-snug text-gray-500 line-clamp-2">{tool.description}</span>
+                                  </span>
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-4 text-sm">
+                      <span className="text-gray-500">Every tool runs in your browser. Files are never uploaded.</span>
+                      <Link to="/tools" onClick={() => setToolsDropdownOpen(false)} className="font-semibold text-brand hover:text-brand-hover">
+                        View all {TOOLS_LIST.length} tools →
+                      </Link>
+                    </div>
+                  </div>
+                </m.div>
+              )}
+            </AnimatePresence>
+          </header>
+          {toolsDropdownOpen && <div className="hidden lg:block fixed inset-0 top-16 z-30 bg-gray-900/10" aria-hidden="true" onClick={() => setToolsDropdownOpen(false)} />}
+
+          {/* Mobile slide-in menu */}
           <AnimatePresence>
             {mobileMenuOpen && (
               <div className="fixed inset-0 z-50 lg:hidden">
@@ -243,97 +252,68 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                   animate={{ x: 0 }}
                   exit={{ x: '100%' }}
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="fixed top-0 right-0 bottom-0 w-80 max-w-[86vw] bg-white shadow-xl border-l border-gray-200 p-5 flex flex-col justify-between"
+                  className="fixed top-0 right-0 bottom-0 w-80 max-w-[88vw] bg-white shadow-xl border-l border-gray-200 flex flex-col"
+                  data-mobile-menu
                 >
-                  <div className="flex flex-col min-h-0">
-                    <div className="flex items-center justify-between pb-4 border-b border-gray-200 shrink-0">
-                      <span className="font-bold text-base text-gray-900">{SITE_CONFIG.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => setMobileMenuOpen(false)}
-                        aria-label="Close navigation menu"
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100"
-                      >
-                        <X className="w-5 h-5" aria-hidden="true" />
-                      </button>
-                    </div>
-                    <div className="py-3 flex flex-col gap-1 overflow-y-auto">
-                      <NavLink
-                        to="/"
-                        end
-                        className={({ isActive }) =>
-                          `min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center transition-colors ${
-                            isActive ? 'bg-brand-tint text-brand-hover font-semibold' : 'text-gray-700 hover:bg-gray-100'
-                          }`
-                        }
-                      >
-                        Home
-                      </NavLink>
-
-                      <div className="py-1">
-                        <p className="px-3.5 py-1 text-xs font-bold text-gray-400 uppercase tracking-wider">Tools</p>
-                        <div className="pl-2 space-y-0.5 mt-1">
-                          {TOOLS_LIST.map((tool) => (
-                            <NavLink
-                              key={tool.id}
-                              to={tool.path}
-                              onClick={() => setMobileMenuOpen(false)}
-                              className={({ isActive }) =>
-                                `min-h-[40px] px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-2.5 transition-colors ${
-                                  isActive ? 'bg-brand-tint text-brand-hover font-semibold' : 'text-gray-600 hover:bg-gray-100'
-                                }`
-                              }
-                            >
-                              <ToolIcon id={tool.id} className="w-4 h-4 text-brand" />
-                              <span>{tool.name}</span>
-                            </NavLink>
-                          ))}
-                          <NavLink
-                            to="/tools"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="min-h-[40px] px-3 py-2 rounded-xl text-sm font-semibold flex items-center text-brand hover:bg-brand-tint"
-                          >
-                            View all tools
-                          </NavLink>
-                        </div>
-                      </div>
-
-                      {NAV_LINKS.filter((l) => l.path !== '/').map((link) => (
+                  <div className="flex items-center justify-between px-5 h-16 border-b border-gray-200 shrink-0">
+                    <span className="font-bold text-base text-gray-900">{SITE_CONFIG.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-label="Close navigation menu"
+                      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-gray-600 hover:bg-gray-100"
+                    >
+                      <X className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  {/* This middle part scrolls so every tool and page is reachable on short screens */}
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3" data-mobile-menu-scroll>
+                    <div className="grid grid-cols-2 gap-1 px-1 pb-2">
+                      {NAV_LINKS.map((link) => (
                         <NavLink
                           key={link.path}
                           to={link.path}
+                          end={link.path === '/'}
                           className={({ isActive }) =>
-                            `min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center transition-colors ${
-                              isActive
-                                ? 'bg-brand-tint text-brand-hover font-semibold'
-                                : 'text-gray-700 hover:bg-gray-100'
+                            `min-h-[44px] px-3 rounded-xl text-sm font-medium flex items-center justify-center border transition-colors ${
+                              isActive ? 'bg-brand-tint border-brand-tint-border text-brand-hover font-semibold' : 'border-gray-200 text-gray-700 hover:bg-gray-50'
                             }`
                           }
                         >
                           {link.label}
                         </NavLink>
                       ))}
-                      <NavLink
-                        to="/sitemap"
-                        className={({ isActive }) =>
-                          `min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium flex items-center transition-colors ${
-                            isActive
-                              ? 'bg-brand-tint text-brand-hover font-semibold'
-                              : 'text-gray-700 hover:bg-gray-100'
-                          }`
-                        }
-                      >
-                        Sitemap
-                      </NavLink>
+                    </div>
+                    {TOOL_GROUPS.map((group) => (
+                      <div key={group} className="pt-3">
+                        <p className="px-3 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">{group}</p>
+                        {TOOLS_LIST.filter((tool) => tool.group === group).map((tool) => (
+                          <NavLink
+                            key={tool.id}
+                            to={tool.path}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `min-h-[44px] px-3 rounded-xl text-sm font-medium flex items-center gap-3 transition-colors ${
+                                isActive ? 'bg-brand-tint text-brand-hover font-semibold' : 'text-gray-700 hover:bg-gray-100'
+                              }`
+                            }
+                          >
+                            <ToolIcon id={tool.id} className="w-4 h-4 text-brand shrink-0" />
+                            <span className="flex-1">{tool.name}</span>
+                            {tool.isNew && <span className="rounded-full bg-emerald-50 px-1.5 py-px text-[10px] font-bold text-emerald-700">New</span>}
+                          </NavLink>
+                        ))}
+                      </div>
+                    ))}
+                    <div className="pt-3 px-1 flex gap-2">
+                      <NavLink to="/tools" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-semibold text-brand flex items-center justify-center">All tools</NavLink>
+                      <NavLink to="/sitemap" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-medium text-gray-700 flex items-center justify-center">Sitemap</NavLink>
                     </div>
                   </div>
-
-                  <div className="pt-4 border-t border-gray-200 shrink-0">
-                    <p className="text-xs text-gray-500 mb-2">
-                      100% browser-based · Files never leave your device
-                    </p>
+                  <div className="px-5 py-3 border-t border-gray-200 shrink-0" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+                    <p className="text-xs text-gray-500">100% browser-based · Files never leave your device</p>
                     {activeSocialEntries.length > 0 && (
-                      <div className="flex items-center gap-2">
+                      <div className="mt-2 flex items-center gap-2">
                         {activeSocialEntries.map(([key, url]) => (
                           <a
                             key={key}
