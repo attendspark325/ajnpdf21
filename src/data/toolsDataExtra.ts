@@ -62,10 +62,10 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
     ],
     limitationsHeading: 'Limitations',
     limitations: [
-      'Edited text is written in the closest standard font (Helvetica, Times or Courier family). Unusual fonts are matched in weight and width but not copied exactly.',
+      'Edited text reuses the PDF’s own embedded font when every character you type is in it. Otherwise the closest available font is used and matched in size, weight and width; the editor shows which happened.',
       'Text that runs at an angle, and text inside some complex layers, can be covered and retyped but not edited in place.',
       'OCR is very accurate on clear scans. Low-quality photos may need a word or two corrected by hand, and the editor leaves unreadable words blank instead of guessing.',
-      'Text in Hindi, Telugu and other Indian scripts is saved as a sharp image so it always displays correctly; it cannot be searched in the final PDF.',
+      'New text in Hindi, Telugu and other Indian scripts is drawn as a sharp image so it always displays correctly, with an invisible text copy behind it so it can still be searched and copied.',
       'Secure redaction turns the affected page into an image so nothing under the black box can be recovered.',
       'Password-protected PDFs must be unlocked first with Unlock PDF.',
     ],
@@ -111,7 +111,7 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
       {
         question: 'Can I type in Hindi or Telugu?',
         answer:
-          'Yes. Type in any language your keyboard supports. Text in Indian scripts is saved as a sharp image of exactly what you typed, so it displays correctly everywhere.',
+          'Yes. Type in any language your keyboard supports. Text in Indian scripts is saved as a sharp image of exactly what you typed, plus an invisible text layer, so it displays correctly everywhere and can still be found with search.',
       },
       {
         question: 'Does editing work on Android and iPhone?',

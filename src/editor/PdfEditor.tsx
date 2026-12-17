@@ -2423,7 +2423,11 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       setPdfEngineReady(false);
       setUploadStage("error");
       const message = caught instanceof Error ? caught.message : "This PDF could not be opened.";
-      setError(/password|encrypt/i.test(message) ? "This PDF is password protected. Unlock a copy using Unlock PDF, then open it here." : message);
+      setError(/password|encrypt/i.test(message)
+        ? "This PDF is password protected. Unlock a copy using Unlock PDF, then open it here."
+        : /invalid pdf|structure|xref|unexpected|bad|corrupt|missing pdf|format error/i.test(message)
+          ? "This PDF is damaged and could not be opened. Try Repair PDF first, then open the repaired copy here."
+          : message);
       setStatus("Choose another PDF or retry opening this file.");
       return false;
     } finally {
