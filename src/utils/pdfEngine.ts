@@ -23,6 +23,7 @@ export type ErrorCode =
   | 'INVALID_INPUT'
   | 'TOO_MANY_PAGES'
   | 'NO_TEXT'
+  | 'UNSUPPORTED'
   | 'UNKNOWN';
 
 export class AppError extends Error {

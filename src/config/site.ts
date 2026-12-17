@@ -66,7 +66,9 @@ export type ToolId =
   | 'ocr'
   | 'repair'
   | 'crop'
-  | 'compare';
+  | 'compare'
+  | 'batch'
+  | 'translate';
 
 export type ToolGroup = 'Edit & Sign' | 'Organize' | 'Optimize' | 'Convert' | 'Security';
 
@@ -287,6 +289,26 @@ export const TOOLS_LIST: ToolSummary[] = [
     path: '/repair-pdf',
     description: 'Fix damaged PDFs that will not open or show errors.',
     actionLabel: 'Repair PDF',
+  },
+  {
+    id: 'batch',
+    group: 'Optimize',
+    isNew: true,
+    name: 'Batch PDF',
+    shortName: 'Batch PDF',
+    path: '/batch-pdf',
+    description: 'Compress, watermark, number, rotate or protect up to 50 PDFs at once.',
+    actionLabel: 'Process files',
+  },
+  {
+    id: 'translate',
+    group: 'Edit & Sign',
+    isNew: true,
+    name: 'Translate PDF',
+    shortName: 'Translate PDF',
+    path: '/translate-pdf',
+    description: 'Translate a PDF’s text privately with the translator built into Chrome.',
+    actionLabel: 'Translate PDF',
   },
 ];
 

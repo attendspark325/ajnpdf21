@@ -20,6 +20,8 @@ import {
   Crop,
   GitCompare,
   Wrench,
+  Layers,
+  Languages,
 } from 'lucide-react';
 import type { ToolSummary } from '../config/site';
 
@@ -73,5 +75,9 @@ export function ToolIcon({
       return <GitCompare className={className} aria-hidden="true" />;
     case 'repair':
       return <Wrench className={className} aria-hidden="true" />;
+    case 'batch':
+      return <Layers className={className} aria-hidden="true" />;
+    case 'translate':
+      return <Languages className={className} aria-hidden="true" />;
   }
 }

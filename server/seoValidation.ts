@@ -63,6 +63,8 @@ export const ALLOWED_INTERNAL_ROUTES = new Set<string>([
   '/repair-pdf',
   '/crop-pdf',
   '/compare-pdf',
+  '/batch-pdf',
+  '/translate-pdf',
   '/compress-pdf-to-50kb',
   '/compress-pdf-to-100kb',
   '/compress-pdf-to-200kb',

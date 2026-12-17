@@ -23,6 +23,8 @@ export const ALLOWED_TOOL_IDS = [
   'repair-pdf',
   'crop-pdf',
   'compare-pdf',
+  'batch-pdf',
+  'translate-pdf',
 ] as const;
 
 export type AllowedToolId = (typeof ALLOWED_TOOL_IDS)[number];

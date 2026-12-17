@@ -139,6 +139,18 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://www.ajnpdf.com/batch-pdf</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://www.ajnpdf.com/translate-pdf</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://www.ajnpdf.com/compress-pdf-to-50kb</loc>
     <lastmod>2026-12-04</lastmod>
     <changefreq>monthly</changefreq>

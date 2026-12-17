@@ -96,7 +96,9 @@ export default defineConfig(() => {
     ssgOptions: {
       script: 'defer',
       dirStyle: 'nested',
-      beastiesOptions: false,
+      // Inline the CSS each page needs to paint and load the full stylesheet
+      // without blocking, so text appears before the stylesheet arrives.
+      beastiesOptions: { preload: 'swap', pruneSource: false, reduceInlineStyles: false, fonts: false, logLevel: 'warn' },
       includedRoutes() {
         return PRERENDER_ROUTES;
       },

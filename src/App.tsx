@@ -43,6 +43,8 @@ const TOOL_PAGES: Record<ToolId, ReturnType<typeof page>> = {
   repair: page(() => import('./pages/RepairPdfPage')),
   crop: page(() => import('./pages/CropPdfPage')),
   compare: page(() => import('./pages/ComparePdfPage')),
+  batch: page(() => import('./pages/BatchPdfPage')),
+  translate: page(() => import('./pages/TranslatePdfPage')),
 };
 
 export const STATIC_PRERENDER_ROUTES: string[] = [

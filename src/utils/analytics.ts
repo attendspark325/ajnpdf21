@@ -19,7 +19,9 @@ export type TrackableTool =
   | 'ocr-pdf'
   | 'repair-pdf'
   | 'crop-pdf'
-  | 'compare-pdf';
+  | 'compare-pdf'
+  | 'batch-pdf'
+  | 'translate-pdf';
 
 const TRACK_ENDPOINT = '/api/track';
 

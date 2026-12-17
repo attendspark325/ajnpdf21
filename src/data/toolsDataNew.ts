@@ -1,7 +1,7 @@
 import type { ToolContentData } from './toolsData';
 
 /** Page content for Repair, Crop and Compare PDF. */
-export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare', ToolContentData> = {
+export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' | 'translate', ToolContentData> = {
   repair: {
     id: 'repair',
     seoTitle: 'Repair PDF Online Free – Fix Damaged or Corrupted PDF Files | AJN PDF',
@@ -138,6 +138,97 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare', ToolConten
       { question: 'Are my files uploaded?', answer: 'No. Both files are read in your browser.' },
       { question: 'Does it work with scanned PDFs?', answer: 'Yes, after you run OCR PDF on both files.' },
       { question: 'Is it free?', answer: 'Yes, with no sign-up and no watermark.' },
+    ],
+  },
+  batch: {
+    id: 'batch',
+    seoTitle: 'Batch PDF Online Free – Compress, Watermark or Number Many PDFs at Once | AJN PDF',
+    seoDescription:
+      'Process up to 50 PDFs at once: compress, watermark, add page numbers, rotate or password-protect them, then download one ZIP. Free and private.',
+    h1: 'Batch PDF',
+    subtitle: 'Apply one action to many PDFs at once and download them together.',
+    whatIsHeading: 'What Batch PDF does',
+    whatIsParagraphs: [
+      'Batch PDF runs one action over a whole set of files: compress them, stamp a watermark, add page numbers, rotate every page or protect each file with a password.',
+      'Files are processed one after another on your device, so even large sets do not overload your browser. If one file fails, the others still finish, and you see the reason for the one that failed.',
+    ],
+    howToHeading: 'How to process many PDFs at once',
+    steps: [
+      { title: 'Add your PDFs', description: 'Drop up to 50 PDFs (500 MB in total) into the box above.' },
+      { title: 'Choose the action', description: 'Pick Compress, Watermark, Page numbers, Rotate or Password, and set its options.' },
+      { title: 'Process and download', description: 'Tap Process. Download everything as one ZIP, or any single file from the list.' },
+    ],
+    whyUseHeading: 'Why use Batch PDF',
+    whyUseParagraphs: [
+      'Office work often means the same change on many documents: invoices to compress before emailing, reports to mark Confidential, scans to number. Doing them together saves time.',
+      'Nothing is uploaded, so you can safely batch-process private documents.',
+    ],
+    tipsHeading: 'Tips',
+    tips: [
+      'Use Compress with Recommended for email attachments; choose Strong only when the size limit is very small.',
+      'Write the password down before you protect files; it cannot be recovered.',
+    ],
+    limitationsHeading: 'Limitations',
+    limitations: [
+      'Up to 50 files and 500 MB per batch.',
+      'Files that need a password to open are skipped with a message; unlock them first.',
+    ],
+    problemsHeading: 'Common problems and fixes',
+    problems: [
+      { problem: 'One file failed.', fix: 'The reason is shown next to it. Damaged files can usually be fixed with Repair PDF.' },
+      { problem: 'The ZIP will not open on my phone.', fix: 'Use the download button next to each file instead.' },
+    ],
+    faqs: [
+      { question: 'Are my files uploaded?', answer: 'No. Every file is processed in your browser.' },
+      { question: 'How many files can I process?', answer: 'Up to 50 PDFs, 500 MB in total, per batch.' },
+      { question: 'Is it free?', answer: 'Yes, with no sign-up and no watermark of ours.' },
+    ],
+  },
+  translate: {
+    id: 'translate',
+    seoTitle: 'Translate PDF Online Free – Private, On-Device PDF Translation | AJN PDF',
+    seoDescription:
+      'Translate the text of a PDF between English, Hindi, Telugu, Tamil and 20 more languages using the translator built into Chrome. No upload.',
+    h1: 'Translate PDF',
+    subtitle: 'Translate a PDF’s text on your own device, without uploading it.',
+    whatIsHeading: 'What Translate PDF does',
+    whatIsParagraphs: [
+      'Translate PDF reads the text of your document page by page and translates it with the translator built into Google Chrome. The translation runs on your computer, so the document is never sent to a translation service.',
+      'You see the original and the translation side by side, and can copy the result or download it as a text file or a new PDF.',
+    ],
+    howToHeading: 'How to translate a PDF',
+    steps: [
+      { title: 'Open Chrome on a computer', description: 'The tool needs Google Chrome 138 or newer on Windows, Mac or Linux.' },
+      { title: 'Add your PDF', description: 'Drop the PDF into the box above. The language is detected automatically.' },
+      { title: 'Pick the language', description: 'Choose the language to translate into and tap Translate PDF. The first time, Chrome downloads that language pack.' },
+      { title: 'Copy or download', description: 'Copy the translation, or download it as text or as a PDF.' },
+    ],
+    whyUseHeading: 'Why translate with AJN PDF',
+    whyUseParagraphs: [
+      'Online translators usually upload your document. Here the translation model runs inside your browser, which matters for contracts, medical reports and letters.',
+      'There is no character limit per day and no cost.',
+    ],
+    tipsHeading: 'Tips',
+    tips: [
+      'For scanned documents, run OCR PDF first so the text can be read.',
+      'Translations between two non-English languages may not be offered; translate via English in that case.',
+    ],
+    limitationsHeading: 'Limitations',
+    limitations: [
+      'Works only in Google Chrome on a computer for now; phones and other browsers are not supported yet.',
+      'The output is a clean text version of the translation; the original layout, images and tables are not recreated.',
+      'Up to 100 pages per document.',
+      'Machine translation can be wrong. Check names, amounts and legal wording.',
+    ],
+    problemsHeading: 'Common problems and fixes',
+    problems: [
+      { problem: 'It says translation is not available.', fix: 'Update Google Chrome, or open the page in Chrome on a computer.' },
+      { problem: 'It says there is no text.', fix: 'The PDF is a scan. Run OCR PDF on it first, then translate the result.' },
+    ],
+    faqs: [
+      { question: 'Is my PDF uploaded to translate it?', answer: 'No. Chrome’s built-in translator runs on your device.' },
+      { question: 'Which languages are supported?', answer: 'English, Hindi, Telugu, Tamil, Kannada, Marathi, Bengali and many international languages, depending on what Chrome offers.' },
+      { question: 'Is it free?', answer: 'Yes.' },
     ],
   },
 };
