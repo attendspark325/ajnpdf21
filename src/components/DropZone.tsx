@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import { Upload, Loader2 } from 'lucide-react';
-import { SITE_CONFIG } from '../config/site';
+import { FREE_LIMITS, currentLimits } from '../premium/limits';
 import { clearSharedFile, fileMatchesAccept, hasSharedFlag, peekSharedFile, removeSharedFlagFromUrl } from '../utils/sharedFile';
 
 interface DropZoneProps {
@@ -15,6 +15,8 @@ interface DropZoneProps {
   onFilesSelected: (files: File[]) => void;
   /** Keep owner-password restrictions (Protect/Unlock need to see them). */
   keepRestrictions?: boolean;
+  /** Size limit shown under the title, when it differs from the site-wide one (Edit PDF). */
+  maxLabel?: string;
 }
 
 /** Open restriction-only PDFs (no open password) so every tool can process them. */
@@ -34,8 +36,12 @@ export function DropZone({
   compact = false,
   onFilesSelected,
   keepRestrictions = false,
+  maxLabel,
 }: DropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  // Pre-rendered HTML shows the free limit; Premium's limit appears after load.
+  const [maxMb, setMaxMb] = useState<number>(FREE_LIMITS.maxFileMb);
+  useEffect(() => setMaxMb(currentLimits().maxFileMb), []);
   const [isDragging, setIsDragging] = useState(false);
 
   // A file shared from another app (installed PWA share target) opens here directly.
@@ -146,7 +152,7 @@ export function DropZone({
           {busy ? 'Reading file...' : title}
         </p>
         <p className="text-xs sm:text-sm text-gray-500 mt-1.5 max-w-md leading-relaxed">
-          {subtitle} · Max {SITE_CONFIG.maxFileSizeLabel} per file
+          {subtitle} · Max {maxLabel ?? `${maxMb} MB`} per file
         </p>
 
         {!compact && (

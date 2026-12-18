@@ -20,6 +20,8 @@ const STATIC_COMPANY_AND_LEGAL_ENTRIES: SitemapEntrySpec[] = [
   { path: '/cookie-policy', lastmod: SITE_CONFIG.lastUpdatedIso, changefreq: 'monthly', priority: '0.5' },
   { path: '/editorial-policy', lastmod: SITE_CONFIG.lastUpdatedIso, changefreq: 'monthly', priority: '0.5' },
   { path: '/sitemap', lastmod: SITE_CONFIG.lastUpdatedIso, changefreq: 'weekly', priority: '0.5' },
+  { path: '/pricing', lastmod: SITE_CONFIG.lastUpdatedIso, changefreq: 'monthly', priority: '0.6' },
+  { path: '/refund-policy', lastmod: SITE_CONFIG.lastUpdatedIso, changefreq: 'monthly', priority: '0.4' },
 ];
 
 async function generateSitemap() {

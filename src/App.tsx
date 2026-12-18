@@ -62,6 +62,9 @@ export const STATIC_PRERENDER_ROUTES: string[] = [
   '/cookie-policy',
   '/editorial-policy',
   '/sitemap',
+  '/pricing',
+  '/account',
+  '/refund-policy',
 ];
 
 export const routes: RouteRecord[] = [
@@ -92,6 +95,9 @@ export const routes: RouteRecord[] = [
       { path: 'cookie-policy', ...page(() => import('./pages/CookiePolicyPage')) },
       { path: 'editorial-policy', ...page(() => import('./pages/EditorialPolicyPage')) },
       { path: 'sitemap', ...page(() => import('./pages/HtmlSitemapPage')) },
+      { path: 'pricing', ...page(() => import('./pages/PricingPage')) },
+      { path: 'account', ...page(() => import('./pages/AccountPage')) },
+      { path: 'refund-policy', ...page(() => import('./pages/RefundPolicyPage')) },
       { path: '404', element: <NotFoundPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

@@ -7,6 +7,7 @@ import { CookieBanner } from './CookieBanner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ToolIcon } from './ToolIcon';
 import { trackPageView } from '../utils/analytics';
+import { PremiumProvider, usePremium } from '../premium/PremiumContext';
 
 type SocialKey = keyof typeof SITE_CONFIG.socialLinks;
 
@@ -56,6 +57,29 @@ const navActive = 'bg-brand-tint text-brand-hover';
 const navIdle = 'text-gray-600 hover:text-gray-900 hover:bg-gray-100';
 
 export function Layout({ children }: { children?: React.ReactNode }) {
+  return (
+    <PremiumProvider>
+      <LayoutShell>{children}</LayoutShell>
+    </PremiumProvider>
+  );
+}
+
+/** Small header badge, shown only while a Premium pass is active. */
+function PremiumBadge() {
+  const { premium } = usePremium();
+  if (!premium) return null;
+  return (
+    <Link
+      to="/account"
+      className="inline-flex items-center min-h-[32px] px-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold hover:bg-amber-100 transition-colors"
+      aria-label="Premium is active. Open your account"
+    >
+      Premium
+    </Link>
+  );
+}
+
+function LayoutShell({ children }: { children?: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
@@ -159,6 +183,7 @@ export function Layout({ children }: { children?: React.ReactNode }) {
               </nav>
 
               <div className="flex items-center justify-end gap-2 justify-self-end">
+                <PremiumBadge />
                 <Link
                   to="/edit-pdf"
                   className="hidden lg:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors whitespace-nowrap"
@@ -307,6 +332,7 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                     ))}
                     <div className="pt-3 px-1 flex gap-2">
                       <NavLink to="/tools" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-semibold text-brand flex items-center justify-center">All tools</NavLink>
+                      <NavLink to="/account" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-medium text-gray-700 flex items-center justify-center">Account</NavLink>
                       <NavLink to="/sitemap" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-medium text-gray-700 flex items-center justify-center">Sitemap</NavLink>
                     </div>
                   </div>
@@ -451,6 +477,16 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                         Blog
                       </Link>
                     </li>
+                    <li>
+                      <Link to="/pricing" className="text-gray-600 hover:text-brand transition-colors rounded">
+                        Premium &amp; pricing
+                      </Link>
+                    </li>
+                    <li>
+                      <Link to="/account" className="text-gray-600 hover:text-brand transition-colors rounded">
+                        Your account
+                      </Link>
+                    </li>
                   </ul>
                 </div>
 
@@ -471,6 +507,11 @@ export function Layout({ children }: { children?: React.ReactNode }) {
                         className="text-gray-600 hover:text-brand transition-colors rounded"
                       >
                         Terms of Service
+                      </Link>
+                    </li>
+                    <li>
+                      <Link to="/refund-policy" className="text-gray-600 hover:text-brand transition-colors rounded">
+                        Refund Policy
                       </Link>
                     </li>
                     <li>

@@ -86,6 +86,8 @@ export const ALLOWED_INTERNAL_ROUTES = new Set<string>([
   '/cookie-policy',
   '/editorial-policy',
   '/sitemap',
+  '/pricing',
+  '/refund-policy',
 ]);
 
 export const TOOL_ROUTE_OPTIONS = [

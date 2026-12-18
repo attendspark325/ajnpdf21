@@ -3,7 +3,8 @@ import { History, Loader2 } from 'lucide-react';
 import { TOOLS_CONTENT } from '../data/toolsData';
 import { ToolShell } from '../components/ToolShell';
 import { DropZone } from '../components/DropZone';
-import { clearRestoreRecord, loadRestoreRecord, validatePdfFile, type RestoreRecord } from '../editor/editorRuntime';
+import { clearRestoreRecord, editorMaxFileMb, loadRestoreRecord, validatePdfFile, type RestoreRecord } from '../editor/editorRuntime';
+import { FREE_LIMITS } from '../premium/limits';
 import { OFFICE_ACCEPT, officeKindOf, validateOfficeFile, type OfficeKind } from '../office/common';
 
 // The editor (pdf.js, OCR, export engine) loads only when a PDF is opened.
@@ -19,6 +20,9 @@ export function EditPdfPage() {
   const [saved, setSaved] = useState<RestoreRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  // Free limit in the pre-rendered page; Premium's limit after load.
+  const [editorMb, setEditorMb] = useState<number>(FREE_LIMITS.editorMaxMb);
+  useEffect(() => setEditorMb(editorMaxFileMb()), []);
 
   useEffect(() => {
     if (file) return;
@@ -104,6 +108,7 @@ export function EditPdfPage() {
           subtitle="Edit it right here and download the same format"
           buttonLabel="Select file"
           busy={checking || Boolean(file) || Boolean(office)}
+          maxLabel={`${editorMb} MB`}
           onFilesSelected={(files) => void open(files)}
         />
 

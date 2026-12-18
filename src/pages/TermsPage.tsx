@@ -10,9 +10,10 @@ const TOC_ITEMS = [
   { id: 'no-warranty', label: '4. No warranty' },
   { id: 'limitation-of-liability', label: '5. Limitation of liability' },
   { id: 'service-changes', label: '6. Changes to the service' },
-  { id: 'intellectual-property', label: '7. Intellectual property' },
-  { id: 'governing-law', label: '8. Governing law (India)' },
-  { id: 'contact', label: '9. Contact us' },
+  { id: 'premium', label: '7. Premium passes' },
+  { id: 'intellectual-property', label: '8. Intellectual property' },
+  { id: 'governing-law', label: '9. Governing law (India)' },
+  { id: 'contact', label: '10. Contact us' },
 ];
 
 export default function TermsPage() {
@@ -152,8 +153,39 @@ export default function TermsPage() {
             </p>
           </section>
 
+          <section id="premium" className="scroll-mt-24">
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">7. Premium passes</h2>
+            <p>
+              Premium is optional. It is sold as a pass for 30 days (₹49) or 365 days (₹399), paid once
+              through Razorpay, and linked to the Google account you sign in with. A pass does not
+              renew automatically. If you buy a pass while another is active, the new one starts when
+              the current one ends.
+            </p>
+            <ul className="list-disc pl-5 mt-3 space-y-1.5">
+              <li>
+                While a pass is active you get bigger file limits (up to 250 MB per file, 150 MB in
+                Edit PDF), batches of up to 50 files, no ads on {SITE_CONFIG.name}, and priority email
+                support.
+              </li>
+              <li>
+                Files are still processed on your device, so very large files can fail on devices with
+                little memory. Premium does not guarantee that every file can be processed.
+              </li>
+              <li>
+                We will not reduce the benefits of a pass you have already paid for during its term. If
+                we ever have to stop offering Premium, we will refund the unused part of active passes.
+              </li>
+              <li>
+                Passes are for your own use. Sharing one account between people is not allowed.
+              </li>
+              <li>
+                Refunds follow the <Link to="/refund-policy" className="text-brand hover:underline">Refund Policy</Link>.
+              </li>
+            </ul>
+          </section>
+
           <section id="intellectual-property" className="scroll-mt-24">
-            <h2 className="text-xl font-bold text-gray-900 mb-2.5">7. Intellectual property</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">8. Intellectual property</h2>
             <p>
               All original content on {SITE_CONFIG.name}—including the site design, text, blog
               guides, logo, and custom source code—is owned by {SITE_CONFIG.name} or licensed for
@@ -164,7 +196,7 @@ export default function TermsPage() {
           </section>
 
           <section id="governing-law" className="scroll-mt-24">
-            <h2 className="text-xl font-bold text-gray-900 mb-2.5">8. Governing law (India)</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">9. Governing law (India)</h2>
             <p>
               These Terms of Service are governed by and construed in accordance with the laws of
               India, without regard to conflict-of-law principles. Any disputes arising from or
@@ -174,7 +206,7 @@ export default function TermsPage() {
           </section>
 
           <section id="contact" className="scroll-mt-24">
-            <h2 className="text-xl font-bold text-gray-900 mb-2.5">9. Contact us</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">10. Contact us</h2>
             <p>
               If you have questions about these Terms of Service, please email{' '}
               <a

@@ -53,6 +53,8 @@ const ROUTES_TO_VERIFY: RouteCheckSpec[] = [
   { route: '/cookie-policy', file: 'cookie-policy/index.html', minWords: 300, requireJsonLd: true },
   { route: '/editorial-policy', file: 'editorial-policy/index.html', minWords: 500, requireJsonLd: true },
   { route: '/sitemap', file: 'sitemap/index.html', minWords: 150, requireJsonLd: true },
+  { route: '/pricing', file: 'pricing/index.html', minWords: 300, requireJsonLd: true },
+  { route: '/refund-policy', file: 'refund-policy/index.html', minWords: 300, requireJsonLd: true },
   { route: '/404.html', file: '404.html', minWords: 35, requireJsonLd: false },
 ];
 

@@ -543,6 +543,8 @@ export async function handleAdminPages(req: UnifiedRequest): Promise<UnifiedResp
     { path: '/cookie-policy', title: 'Cookie Policy', group: 'Policy' },
     { path: '/editorial-policy', title: 'Editorial Policy', group: 'Policy' },
     { path: '/sitemap', title: 'HTML Sitemap', group: 'Core' },
+    { path: '/pricing', title: 'Premium & Pricing', group: 'Core' },
+    { path: '/refund-policy', title: 'Refund Policy', group: 'Policy' },
   ];
 
   const publishedBlogPages = postsResult.posts

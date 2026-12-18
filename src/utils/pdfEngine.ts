@@ -1,3 +1,4 @@
+import { FREE_LIMITS, PREMIUM_LIMITS, currentLimits, isPremiumActive, mb } from '../premium/limits';
 import type * as PdfJsTypes from 'pdfjs-dist';
 import { SITE_CONFIG } from '../config/site';
 
@@ -96,7 +97,7 @@ export function classifyError(tool: string, stage: ErrorStage, err: unknown): Ap
     lower.includes('100 mb')
   ) {
     code = 'TOO_LARGE';
-    userMessage = 'This file is larger than 100 MB.';
+    userMessage = `This file is larger than ${currentLimits().maxFileMb} MB.`;
   } else if (lower.includes('not supported') || lower.includes('unsupported')) {
     if (lower.includes('heic') || lower.includes('heif')) {
       code = 'UNSUPPORTED_TYPE';
@@ -383,12 +384,19 @@ async function hasPdfHeader(file: File): Promise<boolean> {
   }
 }
 
+/** Size message that points free users to Premium's bigger limit. */
+export function tooLargeMessage(name: string): string {
+  return isPremiumActive()
+    ? `"${name}" exceeds the ${PREMIUM_LIMITS.maxFileMb} MB per-file limit.`
+    : `"${name}" exceeds the ${FREE_LIMITS.maxFileMb} MB per-file limit. Premium raises it to ${PREMIUM_LIMITS.maxFileMb} MB.`;
+}
+
 export async function validatePdfFile(file: File): Promise<void> {
   if (file.size === 0) {
     throw new AppError('VALIDATE', 'INVALID_PDF', `"${file.name}" is empty (0 bytes).`);
   }
-  if (file.size > SITE_CONFIG.maxFileSizeBytes) {
-    throw new AppError('VALIDATE', 'TOO_LARGE', `"${file.name}" exceeds the 100 MB per-file limit.`);
+  if (file.size > mb(currentLimits().maxFileMb)) {
+    throw new AppError('VALIDATE', 'TOO_LARGE', tooLargeMessage(file.name));
   }
 
   const ext = file.name.toLowerCase().split('.').pop() || '';
@@ -1176,8 +1184,8 @@ export async function inspectImageFile(original: File): Promise<ImageItem> {
   if (file.size === 0) {
     throw new AppError('VALIDATE', 'INVALID_PDF', `"${file.name}" is empty (0 bytes).`);
   }
-  if (file.size > SITE_CONFIG.maxFileSizeBytes) {
-    throw new AppError('VALIDATE', 'TOO_LARGE', `"${file.name}" exceeds the 100 MB per-file limit.`);
+  if (file.size > mb(currentLimits().maxFileMb)) {
+    throw new AppError('VALIDATE', 'TOO_LARGE', tooLargeMessage(file.name));
   }
 
   let magic = await detectImageMagic(file);

@@ -22,6 +22,8 @@ import {
   type UnifiedResponse,
 } from './server/handlers.js';
 import { isMatchingAdminPath } from './server/adminShell.js';
+import { getBillingDeps } from './server/billingStore.js';
+import { handleBillingRoute, handleBillingWebhook } from './server/billingHttp.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -36,6 +38,14 @@ const HOST = '0.0.0.0';
 // Disable x-powered-by header
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+// Razorpay webhook needs the raw bytes for its signature, so it is registered before the JSON parser.
+app.post('/api/billing/webhook', express.raw({ type: '*/*', limit: '256kb' }), (req, res, next) => {
+  const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : '';
+  handleBillingWebhook(getBillingDeps(), 'POST', raw, req.headers)
+    .then((unified) => sendExpressUnifiedRes(res, unified))
+    .catch(next);
+});
 
 // Parse JSON and text/plain bodies (navigator.sendBeacon may send text/plain or application/json)
 app.use(express.json({ limit: '512kb' }));
@@ -103,6 +113,9 @@ function asyncRoute(
 }
 
 // --- Server-Side Analytics & Private Admin API Endpoints ---
+app.all('/api/billing/:action', asyncRoute(async (req, res) => {
+  sendExpressUnifiedRes(res, await handleBillingRoute(getBillingDeps(), String(req.params.action || ''), toExpressUnifiedReq(req)));
+}));
 app.all('/api/track', asyncRoute(async (req, res) => {
   sendExpressUnifiedRes(res, await handleTrack(toExpressUnifiedReq(req)));
 }));

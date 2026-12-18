@@ -144,7 +144,7 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' |
     id: 'batch',
     seoTitle: 'Batch PDF Online Free – Compress, Watermark or Number Many PDFs at Once | AJN PDF',
     seoDescription:
-      'Process up to 50 PDFs at once: compress, watermark, add page numbers, rotate or password-protect them, then download one ZIP. Free and private.',
+      'Process many PDFs at once: compress, watermark, add page numbers, rotate or password-protect them, then download one ZIP. Free for 5 files, private.',
     h1: 'Batch PDF',
     subtitle: 'Apply one action to many PDFs at once and download them together.',
     whatIsHeading: 'What Batch PDF does',
@@ -154,7 +154,7 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' |
     ],
     howToHeading: 'How to process many PDFs at once',
     steps: [
-      { title: 'Add your PDFs', description: 'Drop up to 50 PDFs (500 MB in total) into the box above.' },
+      { title: 'Add your PDFs', description: 'Drop your PDFs into the box above: up to 5 at once on the free plan, or up to 50 (500 MB in total) with Premium.' },
       { title: 'Choose the action', description: 'Pick Compress, Watermark, Page numbers, Rotate or Password, and set its options.' },
       { title: 'Process and download', description: 'Tap Process. Download everything as one ZIP, or any single file from the list.' },
     ],
@@ -170,7 +170,7 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' |
     ],
     limitationsHeading: 'Limitations',
     limitations: [
-      'Up to 50 files and 500 MB per batch.',
+      'Free plan: up to 5 files and 250 MB per batch. Premium: up to 50 files and 500 MB.',
       'Files that need a password to open are skipped with a message; unlock them first.',
     ],
     problemsHeading: 'Common problems and fixes',
@@ -180,7 +180,7 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' |
     ],
     faqs: [
       { question: 'Are my files uploaded?', answer: 'No. Every file is processed in your browser.' },
-      { question: 'How many files can I process?', answer: 'Up to 50 PDFs, 500 MB in total, per batch.' },
+      { question: 'How many files can I process?', answer: 'Up to 5 PDFs per batch for free, or up to 50 PDFs (500 MB in total) with Premium.' },
       { question: 'Is it free?', answer: 'Yes, with no sign-up and no watermark of ours.' },
     ],
   },

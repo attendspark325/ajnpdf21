@@ -10,6 +10,9 @@ import { downloadBlob, formatBytes, type CompressionPreset } from '../utils/pdfE
 import { MAX_BATCH_FILES, runBatch, validateBatch, zipResults, type BatchAction, type BatchItemResult, type BatchOptions } from '../utils/batch';
 import type { NumberPosition } from '../utils/pdfTools';
 import { trackToolRun } from '../utils/analytics';
+import { Link } from 'react-router-dom';
+import { FREE_LIMITS, PREMIUM_LIMITS } from '../premium/limits';
+import { usePremium } from '../premium/PremiumContext';
 
 const ACTIONS: Array<{ id: BatchAction; label: string }> = [
   { id: 'compress', label: 'Compress' },
@@ -31,6 +34,7 @@ export default function BatchPdfPage() {
   const [rotate, setRotate] = useState<90 | 180 | 270>(90);
   const [password, setPassword] = useState('');
   const [items, setItems] = useState<BatchItemResult[]>([]);
+  const { premium } = usePremium();
 
   const options: BatchOptions = useMemo(
     () => ({
@@ -113,7 +117,7 @@ export default function BatchPdfPage() {
 
       {runner.stage === 'idle' && (
         <div className="space-y-5">
-          <DropZone multiple compact={files.length > 0} accept=".pdf,application/pdf" title={files.length ? 'Add more PDFs' : 'Drop up to 50 PDFs'} subtitle="Every file is processed on your device" buttonLabel="Select PDFs" onFilesSelected={addFiles} />
+          <DropZone multiple compact={files.length > 0} accept=".pdf,application/pdf" title={files.length ? 'Add more PDFs' : 'Drop your PDFs'} subtitle="Every file is processed on your device" buttonLabel="Select PDFs" onFilesSelected={addFiles} />
           {files.length > 0 && (
             <>
               <div className="rounded-2xl border border-gray-200 bg-white">
@@ -163,7 +167,13 @@ export default function BatchPdfPage() {
                   <label className="block text-sm font-semibold text-gray-800">Password for every file<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} /><span className="mt-1 block text-xs font-normal text-gray-500">Keep it safe: the files cannot be opened without it.</span></label>
                 )}
               </div>
-              {problem && <p className="text-sm text-amber-700" role="status">{problem}</p>}
+              {problem && (
+                <p className="text-sm text-amber-700" role="status">
+                  {problem}{' '}
+                  {!premium && /Premium/.test(problem) && <Link to="/pricing" className="font-semibold text-brand underline">See Premium</Link>}
+                </p>
+              )}
+              {!problem && !premium && <p className="text-xs text-gray-500">Free plan: up to {FREE_LIMITS.batchFiles} files per batch. <Link to="/pricing" className="font-semibold text-brand hover:underline">Premium: up to {PREMIUM_LIMITS.batchFiles}</Link>.</p>}
               <div className="flex justify-center">
                 <PrimaryButton onClick={() => void run()} disabled={Boolean(problem)}>Process {files.length} file{files.length === 1 ? '' : 's'}</PrimaryButton>
               </div>

@@ -19,6 +19,8 @@ const EXPECTED_ROUTES = [
   '/cookie-policy',
   '/editorial-policy',
   '/sitemap',
+  '/pricing',
+  '/refund-policy',
 ];
 
 async function checkSitemap() {

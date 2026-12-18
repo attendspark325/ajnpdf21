@@ -1,3 +1,5 @@
+import { PREMIUM_LIMITS, currentLimits } from '../premium/limits';
+
 /**
  * Browser runtime helpers for the PDF editor: file checks, pdf.js options,
  * self-hosted OCR, and local crash recovery (IndexedDB).
@@ -27,12 +29,17 @@ export const OCR_SCRIPT_RANGES: Record<Exclude<OcrLanguage, 'eng'>, RegExp> = {
   mal: /^[ഀ-ൿ]+$/u,
 };
 
-export const EDITOR_MAX_FILE_MB = 60;
+/** Edit PDF keeps the whole document in memory, so its limit is lower than other tools'. */
+export const editorMaxFileMb = () => currentLimits().editorMaxMb;
 
 /** Basic checks before the PDF is parsed. Returns an error message or "". */
-export async function validatePdfFile(file: File, maxMb = EDITOR_MAX_FILE_MB): Promise<string> {
+export async function validatePdfFile(file: File, maxMb = editorMaxFileMb()): Promise<string> {
   if (!file || file.size === 0) return 'This file is empty. Choose another PDF.';
-  if (file.size > maxMb * 1024 * 1024) return `This PDF is larger than ${maxMb} MB. Compress it first, then edit it.`;
+  if (file.size > maxMb * 1024 * 1024) {
+    return maxMb < PREMIUM_LIMITS.editorMaxMb
+      ? `This PDF is larger than ${maxMb} MB. Compress it first, or get Premium to edit files up to ${PREMIUM_LIMITS.editorMaxMb} MB.`
+      : `This PDF is larger than ${maxMb} MB. Compress it first, then edit it.`;
+  }
   const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
   let text = '';
   for (const byte of head) text += String.fromCharCode(byte);

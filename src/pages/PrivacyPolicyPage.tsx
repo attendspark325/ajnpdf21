@@ -8,12 +8,13 @@ const TOC_ITEMS = [
   { id: 'data-collected', label: '2. Information we collect' },
   { id: 'google-adsense', label: '3. Google AdSense and the DoubleClick cookie' },
   { id: 'third-party-vendors', label: '4. Third-party vendors and service providers' },
-  { id: 'gdpr-rights', label: '5. Your rights under GDPR (EEA & UK)' },
-  { id: 'ccpa-rights', label: '6. Your rights under CCPA / CPRA (California)' },
-  { id: 'childrens-privacy', label: '7. Children’s privacy' },
-  { id: 'data-retention', label: '8. Data retention' },
-  { id: 'policy-changes', label: '9. Changes to this Privacy Policy' },
-  { id: 'contact-us', label: '10. How to contact us' },
+  { id: 'premium-accounts', label: '5. Premium: Google sign-in and Razorpay payments' },
+  { id: 'gdpr-rights', label: '6. Your rights under GDPR (EEA & UK)' },
+  { id: 'ccpa-rights', label: '7. Your rights under CCPA / CPRA (California)' },
+  { id: 'childrens-privacy', label: '8. Children’s privacy' },
+  { id: 'data-retention', label: '9. Data retention' },
+  { id: 'policy-changes', label: '10. Changes to this Privacy Policy' },
+  { id: 'contact-us', label: '11. How to contact us' },
 ];
 
 export default function PrivacyPolicyPage() {
@@ -181,16 +182,44 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p>
               Apart from our web hosting infrastructure and, when ads are enabled on this site,
-              Google AdSense (and any Google-certified ad partners enabled through AdSense), we do
+              Google AdSense (and any Google-certified ad partners enabled through AdSense), and,
+              only for Premium buyers, Google Firebase Authentication and Razorpay (section 5), we do
               not sell, rent, or trade personal information to third parties. External ad networks
               are governed by their own privacy policies and may only set optional cookies according
               to your consent settings.
             </p>
           </section>
 
+          <section id="premium-accounts" className="scroll-mt-24">
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">
+              5. Premium: Google sign-in and Razorpay payments
+            </h2>
+            <p>
+              You never need an account to use the tools. If you choose to buy Premium, you sign in
+              with Google (through Google Firebase Authentication). We then receive your Google
+              account ID, name, email address and profile picture. Signing in does not give us
+              access to your files, which are still processed only in your browser.
+            </p>
+            <p className="mt-3">
+              Payments are processed by Razorpay. You enter card, UPI or bank details in
+              Razorpay&apos;s payment window, not on our pages, and we never receive them. We store
+              the Razorpay order and payment IDs, the plan, the amount, the payment date and your
+              Google account ID and email, so that we can turn Premium on, show your payment history
+              and handle refunds. This record is kept in Google Cloud Firestore, which only our
+              server can read. On your device we store a small note of your Premium status in local
+              storage, so ads stay off and limits stay raised between visits.
+            </p>
+            <p className="mt-3">
+              Razorpay and Google process this data under their own privacy policies. We keep payment
+              records for as long as tax and accounting law requires, and you can ask us to delete
+              your account details at any time by email; payment records we must keep by law are
+              kept until that period ends.
+            </p>
+          </section>
+
           <section id="gdpr-rights" className="scroll-mt-24">
             <h2 className="text-xl font-bold text-gray-900 mb-2.5">
-              5. Your rights under GDPR (EEA &amp; UK residents)
+              6. Your rights under GDPR (EEA &amp; UK residents)
             </h2>
             <p className="mb-3">
               If you live in the European Economic Area (EEA) or the United Kingdom, you have the
@@ -211,7 +240,7 @@ export default function PrivacyPolicyPage() {
 
           <section id="ccpa-rights" className="scroll-mt-24">
             <h2 className="text-xl font-bold text-gray-900 mb-2.5">
-              6. Your rights under CCPA / CPRA (California residents)
+              7. Your rights under CCPA / CPRA (California residents)
             </h2>
             <p className="mb-3">
               If you are a California resident, the California Consumer Privacy Act (CCPA/CPRA)
@@ -235,7 +264,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section id="childrens-privacy" className="scroll-mt-24">
-            <h2 className="text-xl font-bold text-gray-900 mb-2.5">7. Children’s privacy</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">8. Children’s privacy</h2>
             <p>
               {SITE_CONFIG.name} is not intended for children under the age of 13. We do not
               knowingly collect personal information from anyone under 13. If you believe a child
@@ -251,7 +280,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section id="data-retention" className="scroll-mt-24">
-            <h2 className="text-xl font-bold text-gray-900 mb-2.5">8. Data retention</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">9. Data retention</h2>
             <p>
               Because PDF and image files are processed solely in your browser, we retain zero
               uploaded document copies. Standard server security logs are rotated automatically by
@@ -262,7 +291,7 @@ export default function PrivacyPolicyPage() {
 
           <section id="policy-changes" className="scroll-mt-24">
             <h2 className="text-xl font-bold text-gray-900 mb-2.5">
-              9. Changes to this Privacy Policy
+              10. Changes to this Privacy Policy
             </h2>
             <p>
               We may update this Privacy Policy from time to time as we add features or comply with
@@ -273,7 +302,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section id="contact-us" className="scroll-mt-24">
-            <h2 className="text-xl font-bold text-gray-900 mb-2.5">10. How to contact us</h2>
+            <h2 className="text-xl font-bold text-gray-900 mb-2.5">11. How to contact us</h2>
             <p>
               If you have any questions about this Privacy Policy or wish to exercise your privacy
               rights, email{' '}

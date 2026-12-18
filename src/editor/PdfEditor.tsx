@@ -226,7 +226,6 @@ type TableCellRegion = { row: number; column: number; x: number; y: number; widt
 type TableGridModel = { canvas: HTMLCanvasElement; cells: TableCellRegion[]; horizontalLines: number[]; verticalLines: number[] };
 type OcrRecognizeResult = { data?: { text?: string; tsv?: string; hocr?: string; blocks?: unknown; words?: unknown; [key: string]: unknown } };
 
-const MAX_FILE_MB = 60;
 const MAX_PAGES = 500;
 const MIN_OBJECT_SIZE = 8;
 const DEFAULT_ZOOM = 1.05;
@@ -2377,7 +2376,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     let task: any = null;
     const current = () => attempt === uploadAttemptRef.current;
     try {
-      const validation = await withOcrTimeout(validatePdfFile(nextFile, MAX_FILE_MB), 15000, "Reading this PDF timed out. Try a local copy.");
+      const validation = await withOcrTimeout(validatePdfFile(nextFile), 15000, "Reading this PDF timed out. Try a local copy.");
       await ensurePdfJs();
       if (validation) throw new Error(validation);
       if (!current()) return false;
@@ -3073,7 +3072,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
   const insertPagesFromPdf = (picked: File | undefined) => {
     if (!picked) return;
     void insertSourcePages(async (doc) => {
-      const validation = await validatePdfFile(picked, MAX_FILE_MB);
+      const validation = await validatePdfFile(picked);
       if (validation) throw new Error(validation);
       const other = await PDFDocument.load(await picked.arrayBuffer(), { ignoreEncryption: false, updateMetadata: false });
       const copied = await doc.copyPages(other, other.getPageIndices());

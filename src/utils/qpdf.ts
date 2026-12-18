@@ -2,7 +2,8 @@
  * QPDF (compiled to WebAssembly) for real PDF encryption and decryption in the
  * browser. Loaded only when a security tool runs; nothing leaves the device.
  */
-import { AppError, getPdfJs, getPdfLib, throwIfAborted, validatePdfFile } from './pdfEngine';
+import { AppError, getPdfJs, getPdfLib, throwIfAborted, tooLargeMessage, validatePdfFile } from './pdfEngine';
+import { currentLimits, mb } from '../premium/limits';
 import type { ProgressFn } from './pdfTools';
 
 interface QpdfModule {
@@ -153,7 +154,7 @@ function declaresEncryption(bytes: Uint8Array): boolean {
  */
 export async function removeOwnerOnlyRestrictions(file: File): Promise<File> {
   if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') return file;
-  if (file.size === 0 || file.size > 100 * 1024 * 1024) return file;
+  if (file.size === 0 || file.size > mb(currentLimits().maxFileMb)) return file;
   const input = new Uint8Array(await file.arrayBuffer());
   if (!declaresEncryption(input)) return file;
   try {
@@ -170,7 +171,7 @@ export async function removeOwnerOnlyRestrictions(file: File): Promise<File> {
 /** Rebuild a damaged PDF's structure (cross-reference table, objects) with qpdf. */
 export async function repairPdf(file: File, onProgress: ProgressFn, signal?: AbortSignal): Promise<{ bytes: Uint8Array; pages: number; warnings: string }> {
   if (file.size === 0) throw new AppError('VALIDATE', 'INVALID_PDF', `"${file.name}" is empty (0 bytes).`);
-  if (file.size > 100 * 1024 * 1024) throw new AppError('VALIDATE', 'TOO_LARGE', `"${file.name}" exceeds the 100 MB per-file limit.`);
+  if (file.size > mb(currentLimits().maxFileMb)) throw new AppError('VALIDATE', 'TOO_LARGE', tooLargeMessage(file.name));
   onProgress(10, 'Loading the repair engine...');
   const input = new Uint8Array(await file.arrayBuffer());
   const head = new TextDecoder('latin1').decode(input.subarray(0, 1024));

@@ -89,6 +89,10 @@
     "thresholding",
     "Bradley",
     "Tesseract",
-    "tesseract"
+    "tesseract",
+    "paise",
+    "Paise",
+    "Firestore",
+    "Razorpay"
   ]
 }

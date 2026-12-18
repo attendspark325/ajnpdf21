@@ -6,6 +6,7 @@ import { AppError, compressPdfFile, getPdfLib, inspectPdfFile, throwIfAborted, y
 import { addPageNumbers, watermarkPdf, type PageNumberOptions, type WatermarkOptions } from './pdfTools';
 import { protectPdf, removeOwnerOnlyRestrictions } from './qpdf';
 import { toToolError } from '../components/toolkit';
+import { PREMIUM_LIMITS, currentLimits, isPremiumActive } from '../premium/limits';
 
 export type BatchAction = 'compress' | 'watermark' | 'page-numbers' | 'protect' | 'rotate';
 
@@ -27,8 +28,12 @@ export interface BatchItemResult {
   message?: string;
 }
 
-export const MAX_BATCH_FILES = 50;
-export const MAX_BATCH_TOTAL_MB = 500;
+/** Batch size depends on the plan: Free 5 files / 250 MB, Premium 50 files / 500 MB. */
+export const batchLimits = () => {
+  const limits = currentLimits();
+  return { files: limits.batchFiles, totalMb: limits.batchTotalMb, premium: isPremiumActive() };
+};
+export const MAX_BATCH_FILES = PREMIUM_LIMITS.batchFiles;
 
 const SUFFIX: Record<BatchAction, string> = {
   compress: 'compressed',
@@ -68,9 +73,14 @@ async function runOne(file: File, action: BatchAction, options: BatchOptions, on
 
 export function validateBatch(files: File[], action: BatchAction, options: BatchOptions): string | null {
   if (!files.length) return 'Add at least one PDF.';
-  if (files.length > MAX_BATCH_FILES) return `You can process up to ${MAX_BATCH_FILES} files at once.`;
+  const limits = batchLimits();
+  if (files.length > limits.files) {
+    return limits.premium
+      ? `You can process up to ${limits.files} files at once.`
+      : `The free plan processes up to ${limits.files} files at once. Remove some files, or get Premium for up to ${PREMIUM_LIMITS.batchFiles}.`;
+  }
   const total = files.reduce((sum, file) => sum + file.size, 0);
-  if (total > MAX_BATCH_TOTAL_MB * 1024 * 1024) return `The files add up to more than ${MAX_BATCH_TOTAL_MB} MB. Split them into smaller groups.`;
+  if (total > limits.totalMb * 1024 * 1024) return `The files add up to more than ${limits.totalMb} MB. Split them into smaller groups.`;
   if (action === 'watermark' && !options.watermark.text.trim()) return 'Enter the watermark text.';
   if (action === 'protect' && options.password.length < 4) return 'Use a password of at least 4 characters.';
   return null;

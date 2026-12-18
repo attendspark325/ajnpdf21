@@ -175,7 +175,10 @@ export default function ContactPage() {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-gray-900">Expected response time</h2>
-              <p className="text-sm text-gray-600">We usually reply within 2 business days.</p>
+              <p className="text-sm text-gray-600">
+                We usually reply within 2 business days. Premium members get priority: email from the
+                Google account you signed in with and put “Premium” in the subject.
+              </p>
             </div>
           </div>
         </div>

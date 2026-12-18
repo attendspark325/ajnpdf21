@@ -84,3 +84,10 @@
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[ajn"] { animation: none !important; }
 }
+
+/* Premium = no ads: hide any ad that loaded before the pass became active. */
+html.ajn-premium ins.adsbygoogle,
+html.ajn-premium .google-auto-placed,
+html.ajn-premium .ajn-ad {
+  display: none !important;
+}

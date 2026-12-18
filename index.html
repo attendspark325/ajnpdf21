@@ -34,6 +34,18 @@
         } catch (e) {}
         window.adsbygoogle = window.adsbygoogle || [];
         window.adsbygoogle.requestNonPersonalizedAds = personalized ? 0 : 1;
+
+        /* Premium = no ads. AdSense's own switch: while pauseAdRequests is 1 it
+           requests no ads at all (auto ads included). The cached pass comes from
+           the server's answer to /api/billing/me; if it is missing or expired the
+           visitor sees ads as before. */
+        try {
+          var p = JSON.parse(localStorage.getItem('ajn_premium') || 'null');
+          if (p && typeof p.until === 'number' && p.until > Date.now()) {
+            window.adsbygoogle.pauseAdRequests = 1;
+            document.documentElement.classList.add('ajn-premium');
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

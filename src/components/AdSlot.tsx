@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { SITE_CONFIG } from '../config/site';
+import { usePremium } from '../premium/PremiumContext';
 
 export type AllowedAdPlacement = 'tool-below-content' | 'between-sections' | 'blog-in-article';
 
@@ -53,7 +54,8 @@ export function AdSlot({ id, placement, slotKey }: AdSlotProps) {
   const unit = allowed ? SITE_CONFIG.adSlots[slotKey ?? PLACEMENT_SLOT[placement as AllowedAdPlacement]]?.trim() : '';
   const requested = useRef(false);
 
-  const active = SITE_CONFIG.adsEnabled && Boolean(publisherId) && allowed && Boolean(unit);
+  const { premium } = usePremium();
+  const active = SITE_CONFIG.adsEnabled && Boolean(publisherId) && allowed && Boolean(unit) && !premium;
 
   useEffect(() => {
     if (!active || requested.current) return;

@@ -136,6 +136,26 @@ const LEGAL_LINKS: SitemapEntry[] = [
     priority: '0.5',
   },
   {
+    label: 'Refund Policy',
+    path: '/refund-policy',
+    description: 'How Premium passes are delivered, cancelled and refunded.',
+    category: 'legal',
+    badge: 'Payments',
+    lastmod: SITE_CONFIG.lastUpdatedIso,
+    changefreq: 'monthly',
+    priority: '0.4',
+  },
+  {
+    label: 'Premium & Pricing',
+    path: '/pricing',
+    description: 'Optional passes for bigger files, bigger batches, no ads and priority support.',
+    category: 'company',
+    badge: 'Premium',
+    lastmod: SITE_CONFIG.lastUpdatedIso,
+    changefreq: 'monthly',
+    priority: '0.6',
+  },
+  {
     label: 'HTML Sitemap',
     path: '/sitemap',
     description:

@@ -305,6 +305,7 @@ export const NAV_LINKS = [
   { label: 'Blog', path: '/blog' },
   { label: 'About', path: '/about' },
   { label: 'Contact', path: '/contact' },
+  { label: 'Premium', path: '/pricing' },
 ] as const;
 
 export const TRUST_ITEMS = [
