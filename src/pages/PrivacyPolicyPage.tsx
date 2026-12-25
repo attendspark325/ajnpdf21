@@ -204,7 +204,7 @@ export default function PrivacyPolicyPage() {
             </h2>
             <p>
               Apart from our web hosting provider (Vercel), our databases (Upstash Redis for visit
-              totals; Google Cloud Firestore for Premium records) and, when ads are enabled on this site,
+              totals; Google Cloud Firestore for Premium records) and, for ads on this site,
               Google AdSense (and any Google-certified ad partners enabled through AdSense), and,
               only for Premium buyers, Google Firebase Authentication and Razorpay (section 5), we do
               not sell, rent, or trade personal information to third parties. External ad networks

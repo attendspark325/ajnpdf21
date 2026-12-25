@@ -106,7 +106,7 @@ export default function DisclaimerPage() {
               4. Third-party links and advertisements
             </h2>
             <p>
-              When ads are enabled on this site, {SITE_CONFIG.name} may display third-party
+              {SITE_CONFIG.name} displays third-party
               advertisements through Google AdSense and may link to external websites for reference.
               We do not endorse, control, or assume responsibility for the accuracy, products,
               services, or privacy practices of any advertiser or external website. Clicking an ad

@@ -9,8 +9,8 @@ export const SITE_CONFIG = {
   ownerName: 'Anjan Kumar',
   ownerLocation: 'India',
   /** Latest content change anywhere on the site; per-page dates are in pageDates.ts. */
-  lastUpdated: 'December 19, 2026',
-  lastUpdatedIso: '2026-12-19',
+  lastUpdated: 'December 26, 2026',
+  lastUpdatedIso: '2026-12-26',
   adsensePublisherId: 'ca-pub-4495802176396975',
   /**
    * Manual ad units. Auto ads (switched on in the AdSense dashboard) work

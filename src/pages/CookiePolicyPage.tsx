@@ -149,7 +149,7 @@ export default function CookiePolicyPage() {
                 </li>
               )}
               <li>
-                <strong>Google Ads Settings:</strong> When ads are enabled on this site, you can
+                <strong>Google Ads Settings:</strong> You can
                 manage or opt out of personalized Google ads directly at{' '}
                 <a
                   href="https://adssettings.google.com/"
