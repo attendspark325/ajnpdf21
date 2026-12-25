@@ -13,8 +13,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
     author: 'Anjan Kumar',
     publishedAt: 'November 25, 2026',
     publishedIso: '2026-11-25',
-    modifiedAt: 'November 28, 2026',
-    modifiedIso: '2026-11-28',
+    modifiedAt: 'December 19, 2026',
+    modifiedIso: '2026-12-19',
     readTime: '6 min read',
     relatedToolPath: '/compress-pdf',
     relatedToolName: 'Open Compress PDF',
@@ -48,9 +48,9 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
       {
         heading: 'Step 2: Shrink the PDF with the right preset in Compress PDF',
         paragraphs: [
-          'If you need to send the entire document and its file size is still too large for your email client, open Compress PDF on AJN PDF and drop the file into the workspace. Our tool runs locally in your browser tab, reading each page with pdf.js, rendering it onto a canvas at a controlled scale, encoding it as a JPEG image, and rebuilding the PDF with pdf-lib.',
-          'For general business and personal email attachments, start with the Auto Balanced preset (1.0x render scale at 72% JPEG quality). Balanced is tuned for everyday document sharing: it trims heavy scanned images and high-DPI slide graphics while keeping normal body text and headings clear on screen.',
-          'If your PDF contains small spreadsheet figures, architectural annotations, or dense contract clauses where fine print clarity is critical—and you only need a moderate size reduction to get under your email provider’s cap—select the Auto Best Quality preset (1.5x render scale at 88% JPEG quality). Conversely, if you are emailing over a slow connection or facing a tight corporate gateway limit, choose Maximum Compression (0.7x render scale at 50% JPEG quality) or enter an exact MB/KB ceiling in Manual Target Size mode.',
+          'If you need to send the entire document and its file size is still too large for your email client, open Compress PDF on AJN PDF and drop the file into the workspace. Our tool runs locally in your browser tab and shrinks the photos and scans inside the file, leaving the text as it is.',
+          'For general business and personal email attachments, start with the Auto Balanced preset. Balanced is tuned for everyday document sharing: it trims heavy scanned images and high-DPI slide graphics while keeping normal body text and headings clear on screen.',
+          'If your PDF contains small spreadsheet figures, architectural annotations, or dense contract clauses where fine print clarity is critical—and you only need a moderate size reduction to get under your email provider’s cap—select the Auto Best Quality preset, which shrinks images and keeps text selectable. Conversely, if you are emailing over a slow connection or facing a tight corporate gateway limit, choose Maximum Compression (it turns pages into images) or enter an exact MB/KB ceiling in Manual Target Size mode.',
         ],
       },
       {
@@ -63,7 +63,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
       {
         heading: 'Important trade-offs and checks before clicking Send',
         paragraphs: [
-          'Always open your downloaded compressed PDF and scroll through a few pages at 100% zoom before attaching it to an important email. Because browser-based compression converts each page into a JPEG image, text inside the compressed file is no longer selectable or searchable with a cursor, and clickable web links inside the PDF are flattened.',
+          'Always open your downloaded compressed PDF and scroll through a few pages at 100% zoom before attaching it to an important email. If you used Maximum Compression, the pages were turned into images, so text is no longer selectable and links no longer work; Best Quality and Balanced keep both.',
           'If your recipient needs to copy text blocks or click embedded links—and your original PDF is a pure text document that is already small—send the original file directly. Remember that if you run an already-tiny text PDF through AJN PDF Compress and the re-encoded image version turns out larger than your original, our tool automatically detects that and returns your original file unchanged so you never accidentally inflate an email attachment.',
         ],
       },
@@ -72,7 +72,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: 'how-to-make-a-pdf-smaller-for-online-form-and-portal-uploads',
     title: 'How to Make a PDF Smaller for Online Form and Portal Uploads',
-    seoTitle: 'Make a PDF Smaller for Online Form & Portal Uploads | AJN PDF',
+    seoTitle: 'Portal Upload Size Limits Explained: PDF Guide | AJN PDF',
     seoDescription:
       'Prepare PDF documents that pass strict online application portal size limits without upload rejections or unreadable scans.',
     excerpt:
@@ -81,8 +81,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
     author: 'Anjan Kumar',
     publishedAt: 'November 25, 2026',
     publishedIso: '2026-11-25',
-    modifiedAt: 'November 28, 2026',
-    modifiedIso: '2026-11-28',
+    modifiedAt: 'December 19, 2026',
+    modifiedIso: '2026-12-19',
     readTime: '6 min read',
     relatedToolPath: '/compress-pdf',
     relatedToolName: 'Open Compress PDF',
@@ -116,8 +116,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
         heading: 'Matching your compression preset to the portal’s size cap',
         paragraphs: [
           'Once your document contains the exact pages required, check its file size. If it already sits below the portal’s stated limit, you can upload it directly without compressing it. If it exceeds the portal’s limit, open Compress PDF on AJN PDF and select the file.',
-          'Our compressor shows your starting file size and page count before you begin. Choose Auto Balanced (1.0x scale, 72% JPEG quality) for most portal uploads, or switch directly to Manual Target Size and enter the portal’s exact KB or MB limit so the calibration engine fits your file under the threshold with the highest readable quality.',
-          'If the portal has a generous limit and your document includes tiny serial numbers or dense tabular rows, try Auto Best Quality (1.5x scale, 88% JPEG quality) to preserve extra detail. If the portal enforces a very tight kilobyte cap and Balanced is still slightly too large, click Start over and run the original file with Maximum Compression (0.7x scale, 50% JPEG quality) or Manual Target Size.',
+          'Our compressor shows your starting file size and page count before you begin. Choose Auto Balanced for most portal uploads, or switch directly to Manual Target Size and enter the portal’s exact KB or MB limit so the calibration engine fits your file under the threshold with the highest readable quality.',
+          'If the portal has a generous limit and your document includes tiny serial numbers or dense tabular rows, try Auto Best Quality to preserve extra detail. If the portal enforces a very tight kilobyte cap and Balanced is still slightly too large, click Start over and run the original file with Maximum Compression or Manual Target Size.',
         ],
       },
       {
@@ -139,7 +139,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
   {
     slug: 'how-pdf-compression-works-images-fonts-and-why-file-sizes-differ',
     title: 'How PDF Compression Works: Images, Fonts and Why File Sizes Differ',
-    seoTitle: 'How PDF Compression Works: Images, Fonts & File Sizes | AJN PDF',
+    seoTitle: 'How PDF Compression Works: Images & Fonts | AJN PDF',
     seoDescription:
       'Explore what makes one PDF 50 KB and another 25 MB, how images and vector fonts are stored inside a PDF, and how browser-based compression works.',
     excerpt:
@@ -148,8 +148,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
     author: 'Anjan Kumar',
     publishedAt: 'November 25, 2026',
     publishedIso: '2026-11-25',
-    modifiedAt: 'November 28, 2026',
-    modifiedIso: '2026-11-28',
+    modifiedAt: 'December 19, 2026',
+    modifiedIso: '2026-12-19',
     readTime: '7 min read',
     relatedToolPath: '/compress-pdf',
     relatedToolName: 'Open Compress PDF',
@@ -192,14 +192,14 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
         heading: 'How client-side canvas compression works in AJN PDF',
         paragraphs: [
           'Traditional server-side PDF compressors unpack the internal object tree of a PDF on a remote machine, down-sample embedded image streams, and re-subset font tables. Doing all of that safely inside a web browser tab without uploading private files to a server requires a clean, deterministic client-side approach.',
-          'When you compress a file in AJN PDF Compress, your browser opens the PDF locally with Mozilla’s pdf.js engine and processes one page at a time. For each page, it creates an HTML5 Canvas sized according to your chosen mode—1.5x scale at 88% JPEG for Best Quality, 1.0x scale at 72% JPEG for Balanced, 0.7x scale at 50% JPEG for Maximum Compression, or dynamically calibrated parameters for Manual Target Size (always enforcing a 4096-pixel ceiling on the longest side to protect device memory). It renders the complete visual appearance of the page onto that white canvas, encodes the JPEG buffer, zeroes out the canvas memory immediately, and places that JPEG onto a matching page in a brand-new pdf-lib document.',
+          'When you compress a file in AJN PDF Compress, your browser opens the PDF locally. With Best Quality and Balanced, it looks for the large photos and scans inside the file, shrinks each one (smaller pixel size and JPEG encoding), and writes it back; text, drawings, links and form fields are not touched, so the text stays selectable. With Maximum Compression, or a Manual target that cannot be reached that way, it uses Mozilla’s pdf.js engine to draw each page onto a canvas, encodes it as a JPEG and places it on a matching page in a new PDF, always keeping the longest side under 4096 pixels to protect device memory. That gives the smallest file, but the text becomes part of the picture.',
         ],
       },
       {
         heading: 'Why already-small text PDFs behave differently (and how we handle them)',
         paragraphs: [
-          'Understanding canvas rasterization explains an important edge case: what happens when you put a 45 KB text-only PDF (with zero photos) into a browser-based compressor? Because replacing a few kilobytes of vector character codes with a full-page JPEG image actually requires more bytes, the re-encoded PDF would end up larger than 45 KB—and its text would no longer be selectable.',
-          'That is why AJN PDF compares the final byte length of the rebuilt PDF against your original file before showing the result screen. Whenever the newly built byte array is greater than or equal to the original file size, our code automatically discards the rasterized output and returns your original PDF bytes unchanged with a clear notice that your file is already optimized. You keep your small file size and your selectable vector text without guesswork.',
+          'This explains an important edge case: what happens when you put a 45 KB text-only PDF (with zero photos) into a compressor? There are no images to shrink, and replacing a few kilobytes of character codes with a full-page JPEG image would need more bytes, and the text would no longer be selectable.',
+          'That is why AJN PDF compares the final byte length of the rebuilt PDF against your original file before showing the result screen. Whenever the new file would not be smaller than the original, it is discarded and you get your original PDF unchanged with a clear notice that your file is already optimized. You keep your small file size and your selectable vector text without guesswork.',
         ],
       },
     ],
@@ -216,8 +216,8 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
     author: 'Anjan Kumar',
     publishedAt: 'November 25, 2026',
     publishedIso: '2026-11-25',
-    modifiedAt: 'November 28, 2026',
-    modifiedIso: '2026-11-28',
+    modifiedAt: 'December 19, 2026',
+    modifiedIso: '2026-12-19',
     readTime: '6 min read',
     relatedToolPath: '/jpg-to-pdf',
     relatedToolName: 'Open JPG to PDF',
@@ -267,7 +267,7 @@ export const BLOG_POSTS_PART_2: BlogPost[] = [
         heading: 'Step 4: Shrink the finished scan if an upload form has a size cap',
         paragraphs: [
           'Because phone cameras capture high-resolution color photos, a five-page PDF built from smartphone snapshots can easily weigh several megabytes. If you need to email the finished scan or upload it to a portal with a strict file size limit, open Compress PDF on AJN PDF right after downloading your combined PDF.',
-          'Drop your newly created PDF into Compress PDF and run it with Auto Balanced (1.0x scale, 72% JPEG quality), Maximum Compression (0.7x scale, 50% JPEG quality), or enter the portal’s exact KB/MB ceiling in Manual Target Size mode. You will get a much lighter multi-page PDF ready to preview, share, or upload—still processed 100% inside your phone’s browser tab.',
+          'Drop your newly created PDF into Compress PDF and run it with Auto Balanced, Maximum Compression, or enter the portal’s exact KB/MB ceiling in Manual Target Size mode. You will get a much lighter multi-page PDF ready to preview, share, or upload—still processed 100% inside your phone’s browser tab.',
         ],
       },
     ],

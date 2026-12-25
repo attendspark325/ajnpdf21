@@ -61,7 +61,7 @@ export function DropZone({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleFiles = (fileList: FileList | null) => {
+  const handleFiles = (fileList: FileList | File[] | null) => {
     if (!fileList || fileList.length === 0) return;
     const files = Array.from(fileList);
     const chosen = multiple ? files : [files[0]];
@@ -72,8 +72,25 @@ export function DropZone({
     void prepareFiles(chosen).then(onFilesSelected, () => onFilesSelected(chosen));
   };
 
+  // Files chosen or dropped before the page finished loading its scripts: the
+  // file input keeps its selection through hydration, and the head script in
+  // index.html keeps early drops in window.__ajnEarlyDrop. Pick them up now so
+  // nothing a visitor picked is silently ignored.
+  useEffect(() => {
+    const win = window as Window & { __ajnHydrated?: boolean; __ajnEarlyDrop?: File[] };
+    win.__ajnHydrated = true;
+    const early = inputRef.current?.files?.length ? Array.from(inputRef.current.files) : win.__ajnEarlyDrop;
+    win.__ajnEarlyDrop = undefined;
+    if (early?.length && !busy) {
+      if (inputRef.current) inputRef.current.value = '';
+      handleFiles(early);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div
+      data-ajn-dropzone=""
       role="button"
       tabIndex={0}
       aria-busy={busy || undefined}

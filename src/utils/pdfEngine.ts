@@ -1,3 +1,4 @@
+import { RECOMPRESS_LEVELS, recompressImages, type RecompressLevel } from './imageRecompress';
 import { FREE_LIMITS, PREMIUM_LIMITS, currentLimits, isPremiumActive, mb } from '../premium/limits';
 import type * as PdfJsTypes from 'pdfjs-dist';
 import { SITE_CONFIG } from '../config/site';
@@ -300,6 +301,8 @@ export interface CompressOptions {
 }
 
 export interface CompressResult {
+  /** True when text, links and forms were kept (only images were shrunk). */
+  keptText?: boolean;
   bytes: Uint8Array;
   originalSize: number;
   newSize: number;
@@ -952,14 +955,65 @@ export async function compressPdfFile(
 
   try {
     throwIfAborted(signal);
-    const [{ PDFDocument }, pdfjsLib, originalBuffer] = await Promise.all([
+    const [pdfLib, pdfjsLib, originalBuffer] = await Promise.all([
       getPdfLib(),
       getPdfJs(),
       item.file.arrayBuffer(),
     ]);
+    const { PDFDocument } = pdfLib;
     throwIfAborted(signal);
 
     const originalBytes = new Uint8Array(originalBuffer);
+
+    // 1) Text-keeping pass: shrink only the photos inside the PDF. Text stays
+    //    selectable and searchable, links and forms keep working.
+    const targetForSmart = options.mode === 'manual' ? options.targetSizeBytes : undefined;
+    const smartLevels: RecompressLevel[] =
+      options.mode === 'auto'
+        ? options.preset === 'extreme'
+          ? []
+          : [options.preset === 'recommended' ? RECOMPRESS_LEVELS.balanced : RECOMPRESS_LEVELS.best]
+        : [RECOMPRESS_LEVELS.balanced, RECOMPRESS_LEVELS.small, RECOMPRESS_LEVELS.smaller, RECOMPRESS_LEVELS.smallest];
+    let smartBest: Uint8Array | null = null;
+    for (let levelIndex = 0; levelIndex < smartLevels.length; levelIndex += 1) {
+      const smart = await recompressImages(
+        pdfLib,
+        originalBytes,
+        smartLevels[levelIndex],
+        (done, total) => onProgress(Math.round(5 + (80 * (levelIndex + (total ? done / total : 1))) / smartLevels.length), total ? `Compressing images (${Math.min(done + 1, total)} of ${total})…` : 'Optimizing PDF structure…'),
+        signal,
+      );
+      throwIfAborted(signal);
+      if (!smart) break; // encrypted or unreadable for this pass: use the page-image method
+      if (!smartBest || smart.bytes.length < smartBest.length) smartBest = smart.bytes;
+      if (!targetForSmart || smart.bytes.length <= targetForSmart) break;
+    }
+    const smartFits = smartBest && (!targetForSmart || smartBest.length <= targetForSmart);
+    if (options.mode === 'auto' && options.preset !== 'extreme') {
+      onProgress(100, 'Complete');
+      const originalSize = originalBytes.length;
+      if (!smartBest || smartBest.length >= originalSize * 0.98) {
+        return { bytes: originalBytes, originalSize, newSize: originalSize, savedPercent: 0, alreadyOptimized: true, pageCount: item.pageCount, filename: `${baseName}-original.pdf`, keptText: true };
+      }
+      return {
+        bytes: smartBest, originalSize, newSize: smartBest.length,
+        savedPercent: Math.max(1, Math.min(99, Math.round(((originalSize - smartBest.length) / originalSize) * 100))),
+        alreadyOptimized: false, pageCount: item.pageCount, filename: `${baseName}-compressed.pdf`, keptText: true,
+      };
+    }
+    if (smartFits && smartBest && smartBest.length < originalBytes.length) {
+      onProgress(100, 'Complete');
+      const originalSize = originalBytes.length;
+      return {
+        bytes: smartBest, originalSize, newSize: smartBest.length,
+        savedPercent: Math.max(1, Math.min(99, Math.round(((originalSize - smartBest.length) / originalSize) * 100))),
+        alreadyOptimized: false, pageCount: item.pageCount, filename: `${baseName}-compressed.pdf`,
+        targetSizeAchieved: true, targetSizeBytes: targetForSmart, keptText: true,
+      };
+    }
+
+    // 2) Page-image method (Maximum, or a target the text-keeping pass cannot reach):
+    //    each page becomes a JPEG. Smallest files, but text is no longer selectable.
     pdfJsDoc = await pdfjsLib.getDocument({ data: originalBytes.slice() }).promise;
     const totalPages = pdfJsDoc.numPages;
 
@@ -1109,7 +1163,13 @@ export async function compressPdfFile(
     await yieldToMain();
     throwIfAborted(signal);
 
-    const compressedBytes = await outDoc.save();
+    let compressedBytes = await outDoc.save();
+    let keptText = false;
+    // The text-keeping result wins when the page-image file is no smaller.
+    if (smartBest && smartBest.length <= compressedBytes.length) {
+      compressedBytes = smartBest;
+      keptText = true;
+    }
     onProgress(100, 'Complete');
 
     const originalSize = originalBytes.length;
@@ -1144,6 +1204,7 @@ export async function compressPdfFile(
       filename: `${baseName}-compressed.pdf`,
       targetSizeAchieved: targetBytes ? newSize <= targetBytes : undefined,
       targetSizeBytes: targetBytes,
+      keptText,
     };
   } catch (err) {
     throw classifyError('compressPdfFile', 'RENDER', err);

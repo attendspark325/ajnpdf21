@@ -72,7 +72,7 @@ export default function ToolsPage() {
   return (
     <>
       <SeoHead
-        title={`All ${TOOLS_LIST.length} Free PDF Tools – Edit, Sign, Merge, Compress | AJN PDF`}
+        title={`All ${TOOLS_LIST.length} Free PDF Tools – Edit, Merge, Compress | AJN PDF`}
         description={`Every AJN PDF tool in one place: edit, sign, merge, split, compress, organize, rotate, watermark and convert PDFs free in your browser. ${TOOLS_LIST.length} tools, no upload.`}
         path="/tools"
         breadcrumbs={breadcrumbs}

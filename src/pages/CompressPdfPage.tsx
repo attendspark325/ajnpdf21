@@ -35,20 +35,20 @@ const AUTO_PRESETS: {
     id: 'best',
     title: 'Best Quality',
     subtitle: 'Sharpest detail',
-    detail: 'Pristine clarity for text, contracts, stamps, and signatures (1.5x scale · 88% quality)',
+    detail: 'Shrinks photos gently. Text stays sharp, selectable and searchable',
     badge: 'Default',
   },
   {
     id: 'recommended',
     title: 'Balanced',
     subtitle: 'Optimal sharing',
-    detail: 'Standard reduction ideal for everyday email attachments (1.0x scale · 72% quality)',
+    detail: 'Smaller photos for email attachments. Text stays selectable',
   },
   {
     id: 'extreme',
     title: 'Maximum Compression',
     subtitle: 'Smallest file size',
-    detail: 'Aggressive reduction designed for tight upload caps (0.7x scale · 50% quality)',
+    detail: 'Turns pages into images for tight upload caps. Text is no longer selectable',
   },
 ];
 
@@ -64,6 +64,7 @@ const QUICK_MANUAL_TARGETS: { label: string; value: number; unit: 'KB' | 'MB' }[
 export interface CompressPreset {
   kb: number;
   path: string;
+  indexable?: boolean;
   content: ToolContentData;
 }
 
@@ -199,6 +200,7 @@ export default function CompressPdfPage({ sizePreset }: { sizePreset?: CompressP
     <ToolShell
       tool={sizePreset ? sizePreset.content : TOOLS_CONTENT.compress}
       path={sizePreset ? sizePreset.path : '/compress-pdf'}
+      noindex={sizePreset ? sizePreset.indexable === false : false}
       error={error}
       onClearError={() => setError(null)}
     >
@@ -225,10 +227,10 @@ export default function CompressPdfPage({ sizePreset }: { sizePreset?: CompressP
           }`}
           notice={
             result.alreadyOptimized
-              ? 'Your PDF is already optimized. Re-encoding would have increased its file size, so we returned the original file unchanged.'
-              : result.targetSizeAchieved
-              ? 'Successfully calibrated and achieved your target file size while maintaining highest possible image and text quality.'
-              : 'Note: Compressed output is image-based, so text inside the PDF may no longer be selectable or searchable.'
+              ? 'Your PDF is already optimized: it has no large images to shrink, so we returned the original file unchanged. Try Maximum Compression only if you need a smaller file and do not need selectable text.'
+              : result.keptText
+              ? 'Only the images were compressed. Text stays selectable and searchable, and links and form fields still work.'
+              : 'This file was compressed by turning each page into an image, so text inside the PDF is no longer selectable or searchable.'
           }
           downloadLabel="Download PDF"
           fileBlob={result.blob}

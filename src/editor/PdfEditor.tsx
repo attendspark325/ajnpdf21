@@ -22,6 +22,7 @@ import { downloadBlob, getPdfJs } from "../utils/pdfEngine";
 import { trackToolRun } from "../utils/analytics";
 import { removeTextInBoxes, type RemovalBox } from "./contentStream";
 import { reusableFontByKey, reusableFontByName, type ReusableFont } from "./fontReuse";
+import { pagesWithUprightTurnedText, straightenRotatedPages } from "./straighten";
 import { FontCache, drawInvisibleScriptText, drawInvisibleWords, drawVectorText, rotationAroundCenter } from "./textWriter";
 import { ensureFontLoaded, findFont, fontMatchState } from "./fonts";
 import { ColorPicker, CropDialog, FontSelect, SizeSelect } from "./ui";
@@ -160,6 +161,28 @@ const textLooksSideways = (canvas: HTMLCanvasElement) => {
 };
 
 /** Smooth SVG path through normalized ink points, in a w×h box (y down). */
+/**
+ * Position for a box whose top-left corner (as the reader sees it) is at
+ * (anchorX, anchorY) in PDF page coordinates, when the box is turned by
+ * `rotation` degrees around its centre. New objects on a rotated page get the
+ * page's rotation so they read upright on screen and in the saved PDF.
+ */
+const placeTopLeft = (anchorX: number, anchorY: number, width: number, height: number, rotation: number) => {
+  const rad = (rotation * Math.PI) / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const cx = anchorX + (cos * width) / 2 + (sin * height) / 2;
+  const cy = anchorY + (sin * width) / 2 - (cos * height) / 2;
+  return { x: cx - width / 2, y: cy - height / 2 };
+};
+
+/** Where the reader-facing top-left corner of a turned box is. */
+const topLeftOf = (x: number, y: number, width: number, height: number, rotation: number) => {
+  const rad = (rotation * Math.PI) / 180;
+  const cos = Math.cos(rad), sin = Math.sin(rad);
+  const cx = x + width / 2, cy = y + height / 2;
+  return { x: cx - (cos * width) / 2 - (sin * height) / 2, y: cy - (sin * width) / 2 + (cos * height) / 2 };
+};
+
 const inkPath = (points: number[], width: number, height: number) => {
   const xy = (index: number) => [points[index] * width, (1 - points[index + 1]) * height] as const;
   if (points.length < 2) return "";
@@ -699,6 +722,7 @@ export type { RestoreRecord as EditorRestoreRecord };
 
 export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorProps) {
   const viewportRef = useRef<HTMLElement>(null);
+  const openAnotherInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pageSurfaceRef = useRef<HTMLDivElement>(null);
@@ -949,8 +973,11 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         const measured = Math.max(0, ...lines.map((line) => ctx.measureText(line || " ").width + Math.max(0, line.length - 1) * item.letterSpacing));
         const rightBoundary = cell ? cell.x + cell.width - Math.max(0.8, item.fontSize * 0.04) : pageSize.width;
         const topBoundary = cell ? cell.y + cell.height - Math.max(0.6, item.fontSize * 0.03) : pageSize.height;
-        const maxWidth = Math.max(MIN_OBJECT_SIZE, rightBoundary - item.x);
-        const maxHeight = Math.max(MIN_OBJECT_SIZE, topBoundary - item.y);
+        // A turned box (new text on a rotated page) is not bounded by the unturned page edges.
+        const turnedBox = ((item.rotation % 360) + 360) % 360 !== 0 && !cell;
+        const longSide = Math.max(pageSize.width, pageSize.height);
+        const maxWidth = turnedBox ? longSide : Math.max(MIN_OBJECT_SIZE, rightBoundary - item.x);
+        const maxHeight = turnedBox ? longSide : Math.max(MIN_OBJECT_SIZE, topBoundary - item.y);
         const desiredWidth = measured * item.horizontalScale + Math.max(5, item.fontSize * 0.35);
         width = clamp(Math.max(item.width, Math.min(desiredWidth, maxWidth)), MIN_OBJECT_SIZE, maxWidth);
         const wrappedLineEstimate = cell && width > 0
@@ -958,6 +985,14 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           : lines.length;
         height = clamp(Math.max(item.height, wrappedLineEstimate * item.fontSize * item.lineHeight + 4), MIN_OBJECT_SIZE, maxHeight);
       }
+    }
+    const turned = ((item.rotation % 360) + 360) % 360;
+    if (turned && !item.sourceHitId && (width !== item.width || height !== item.height)) {
+      // A turned box grows from its reader-facing top-left corner, like an upright one.
+      const corner = topLeftOf(item.x, item.y, item.width, item.height, item.rotation);
+      const moved = placeTopLeft(corner.x, corner.y, width, height, item.rotation);
+      updateObject(item.id, { text: value, width, height, fontSize, horizontalScale, x: moved.x, y: moved.y } as Partial<EditorObject>, false);
+      return;
     }
     updateObject(item.id, { text: value, width, height, fontSize, horizontalScale } as Partial<EditorObject>, false);
   }, [pageSize.height, pageSize.width, sourceHitById, updateObject]);
@@ -1020,7 +1055,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     const y = clamp(base?.y ?? Math.max(36, pageSize.height - 100), 0, Math.max(0, pageSize.height - 34));
     const next: TextObject = {
       id: uid("image-text"), type: "text", pageInstanceId: activePage.instanceId, x, y, width, height: Math.max(30, fontSize * 1.45),
-      rotation: 0, opacity: 1, text: "New text", fontSize, color: base?.color ?? "#111827", background: "transparent",
+      rotation: base?.rotation ?? viewRotation, opacity: 1, text: "New text", fontSize, color: base?.color ?? "#111827", background: "transparent",
       bold: base?.bold ?? false, italic: base?.italic ?? false, underline: base?.underline ?? false, align: base?.align ?? "left",
       letterSpacing: base?.letterSpacing ?? 0, lineHeight: base?.lineHeight ?? 1.2, source: "new",
       fontRef: base?.fontRef ?? "manual", fontFamily: base?.fontFamily ?? "Arial", loadedFontName: base?.loadedFontName ?? "",
@@ -1030,7 +1065,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     };
     commitMutation(() => { setObjects((current) => [...current, next]); selectOnly(next.id); setInlineEditingId(next.id); setMode("select"); });
     setStatus("New text added beside the selected content — type directly on the page.");
-  }, [activePage, commitMutation, pageSize.height, pageSize.width, selectOnly, selectedObject]);
+  }, [activePage, commitMutation, pageSize.height, pageSize.width, selectOnly, selectedObject, viewRotation]);
 
   const copySelected = useCallback(() => { if (selectedObject) setClipboard({ ...selectedObject }); }, [selectedObject]);
   const pasteClipboard = useCallback(() => {
@@ -2247,6 +2282,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       const hits: TextHit[] = [];
       try {
         const content = await page.getTextContent();
+        const [viewX = 0, viewY = 0] = (page.view as number[] | undefined) ?? [];
         const styles = (content.styles || {}) as Record<string, { fontFamily?: string; ascent?: number; descent?: number; vertical?: boolean }>;
         const commonObjs = (page as any).commonObjs;
         (content.items as any[]).forEach((item, index) => {
@@ -2293,7 +2329,8 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
             else if (measured > 0.1) horizontalScale = clamp(width / measured, 0.35, 2.5);
           }
           hits.push({
-            id: `hit-${sourceIndex}-${index}`, sourceIndex, text, x: Number(transform[4]) || 0, y: Number(transform[5]) || 0,
+            // Relative to the visible (crop) box, like clicks and the page preview.
+            id: `hit-${sourceIndex}-${index}`, sourceIndex, text, x: (Number(transform[4]) || 0) - viewX, y: (Number(transform[5]) || 0) - viewY,
             width, height, fontSize, fontRef: String(item.fontName || ""), fontFamily, loadedFontName, fontMatch,
             bold, italic, ascent, descent, horizontalScale, letterSpacing,
           });
@@ -2380,17 +2417,28 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       await ensurePdfJs();
       if (validation) throw new Error(validation);
       if (!current()) return false;
-      const bytes = await withOcrTimeout(nextFile.arrayBuffer(), 20000, "Reading this PDF timed out.");
+      let bytes = await withOcrTimeout(nextFile.arrayBuffer(), 20000, "Reading this PDF timed out.");
       if (!current()) return false;
       setUploadStage("parsing");
       task = pdfjsLib.getDocument(pdfDocumentOptions(new Uint8Array(bytes.slice(0))));
       loadingTaskRef.current = task;
-      const pdf = await withOcrTimeout<any>(task.promise, 45000, "Opening this PDF timed out. Retry or choose another file.");
+      let pdf = await withOcrTimeout<any>(task.promise, 45000, "Opening this PDF timed out. Retry or choose another file.");
       if (!current()) { await task.destroy(); return false; }
       if (!pdf.numPages || pdf.numPages > MAX_PAGES) throw new Error(`Choose a PDF with 1–${MAX_PAGES} pages.`);
       // Encrypted inputs must be explicitly unlocked, never silently exported with permissions bypassed.
       await PDFDocument.load(bytes.slice(0), { ignoreEncryption: false, updateMetadata: false });
       if (!current()) { await task.destroy(); return false; }
+      // Rotated pages are made upright first, so their text can be found and edited.
+      const upright = await straightenRotatedPages(bytes, await pagesWithUprightTurnedText(pdf));
+      if (!current()) { await task.destroy(); return false; }
+      if (upright.straightened) {
+        await task.destroy();
+        bytes = upright.bytes;
+        task = pdfjsLib.getDocument(pdfDocumentOptions(new Uint8Array(bytes.slice(0))));
+        loadingTaskRef.current = task;
+        pdf = await withOcrTimeout<any>(task.promise, 45000, "Opening this PDF timed out. Retry or choose another file.");
+        if (!current()) { await task.destroy(); return false; }
+      }
       const restoredPages = restore?.pages?.filter((page) => Number.isInteger(page.sourceIndex) && page.sourceIndex >= 0 && page.sourceIndex < pdf.numPages && typeof page.instanceId === "string");
       const initialPages = restoredPages?.length ? clonePages(restoredPages) : Array.from({ length: pdf.numPages }, (_, sourceIndex) => ({ instanceId: uid("page"), sourceIndex, rotation: 0 }));
       const firstPage = await pdf.getPage(initialPages[0].sourceIndex + 1);
@@ -2811,9 +2859,14 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     if (mode === "text") {
       event.preventDefault();
       event.stopPropagation();
+      // The box top sits 10 pt above the click, as the reader sees the page.
+      const upright = viewRotation;
+      const rad = (upright * Math.PI) / 180;
+      const anchor = { x: point.x - Math.sin(rad) * 10, y: point.y + Math.cos(rad) * 10 };
+      const placed = upright ? placeTopLeft(anchor.x, anchor.y, 200, 34, upright) : { x: point.x, y: Math.max(0, point.y - 24) };
       const next: TextObject = {
-        id: uid("text"), type: "text", pageInstanceId: activePage.instanceId, x: point.x, y: Math.max(0, point.y - 24), width: 200, height: 34,
-        rotation: 0, opacity: 1, text: "Edit text", fontSize: 14, color: "#111827", background: "transparent",
+        id: uid("text"), type: "text", pageInstanceId: activePage.instanceId, x: placed.x, y: placed.y, width: 200, height: 34,
+        rotation: upright, opacity: 1, text: "Edit text", fontSize: 14, color: "#111827", background: "transparent",
         bold: false, italic: false, underline: false, align: "left", letterSpacing: 0, lineHeight: 1.2, source: "new",
         fontRef: "manual", fontFamily: "Arial", loadedFontName: "", fontMatch: "fallback", renderMode: "vector",
         ascent: 0.82, descent: -0.2, baselineOffset: 3, horizontalScale: 1, autoStyle: false, matchedFontSize: 14, matchedHorizontalScale: 1,
@@ -2922,7 +2975,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       const next: ImageObject = {
         id: uid("image"), type: "image", pageInstanceId: activePage.instanceId,
         x: Math.max(20, (pageSize.width - width) / 2), y: Math.max(20, (pageSize.height - height) / 2),
-        width, height, rotation: 0, opacity: 1, dataUrl: normalized.dataUrl,
+        width, height, rotation: viewRotation, opacity: 1, dataUrl: normalized.dataUrl,
       };
       commitMutation(() => { setObjects((current) => [...current, next]); selectOnly(next.id); });
     } catch (caught) {
@@ -2937,7 +2990,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
     const next: ImageObject = {
       id: uid("signature"), type: "signature", pageInstanceId: activePage.instanceId,
       x: Math.max(20, (pageSize.width - width) / 2), y: Math.max(20, pageSize.height * 0.2),
-      width, height, rotation: 0, opacity: 1, dataUrl,
+      width, height, rotation: viewRotation, opacity: 1, dataUrl,
     };
     commitMutation(() => { setObjects((current) => [...current, next]); selectOnly(next.id); setSignatureOpen(false); });
   };
@@ -3004,9 +3057,18 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       const added = doc.getPageCount() - before;
       if (!added) { setStatus("No pages were added."); return; }
       if (currentPagesRef.current.length + added > MAX_PAGES) throw new Error(`A document can have up to ${MAX_PAGES} pages in the editor.`);
-      const bytes = await doc.save();
+      const saved = await doc.save();
       await ensurePdfJs();
-      const pdf = await withOcrTimeout<any>(pdfjsLib.getDocument(pdfDocumentOptions(bytes.slice())).promise, 45000, "The new pages could not be opened.");
+      let bytes = saved;
+      let pdf = await withOcrTimeout<any>(pdfjsLib.getDocument(pdfDocumentOptions(bytes.slice())).promise, 45000, "The new pages could not be opened.");
+      // Inserted rotated pages with upright text are straightened too, like the opened file's.
+      const candidates = new Set([...(await pagesWithUprightTurnedText(pdf))].filter((index) => index >= before));
+      const upright = await straightenRotatedPages(saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer, candidates);
+      if (upright.straightened) {
+        await pdf.destroy();
+        bytes = new Uint8Array(upright.bytes);
+        pdf = await withOcrTimeout<any>(pdfjsLib.getDocument(pdfDocumentOptions(bytes.slice())).promise, 45000, "The new pages could not be opened.");
+      }
       const previous = pdfRef.current;
       const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
       fileBytesRef.current = buffer;
@@ -3163,13 +3225,14 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
       for (let index = 0; index < pages.length; index += 1) {
         const plan = pages[index];
         setStatus(`Building page ${index + 1} of ${pages.length}…`);
-        const ops = objects.filter((item) => item.pageInstanceId === plan.instanceId);
+        let ops = objects.filter((item) => item.pageInstanceId === plan.instanceId);
         const redactions = ops.filter((item): item is RectObject => item.type === "redact");
         const pageHits = textHits[plan.sourceIndex] ?? [];
         const convertedHere = new Set(ops.map((item) => item.sourceHitId).filter(Boolean) as string[]);
         const skippedCovers = new Set<string>();
         const reuseBySourceHit = new Map<string, ReusableFont>();
         let targetPage: any;
+        let cropShift = { x: 0, y: 0 };
         if (redactions.length) {
           usedSecureRedaction = true;
           const secure = await renderSecureRedactedPage(plan.sourceIndex, redactions);
@@ -3180,6 +3243,14 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
           const [copied] = await output.copyPages(source, [plan.sourceIndex]);
           output.addPage(copied);
           targetPage = copied;
+          // Editor coordinates start at the visible (crop) box corner; the page's own
+          // coordinates start at the media box origin. Shift once so edits, removals
+          // and links land where they were placed on screen.
+          const crop = copied.getCropBox();
+          if (crop.x || crop.y) {
+            cropShift = { x: crop.x, y: crop.y };
+            ops = ops.map((item) => ({ ...item, x: item.x + crop.x, y: item.y + crop.y }));
+          }
           // Delete the original glyphs under edited text and white-out areas, so the old
           // words cannot be copied, searched or extracted from the new file.
           const covers = ops.filter((item): item is RectObject => item.type === "whiteout" && (!item.sourceHitId || sourceHitById.has(item.sourceHitId)));
@@ -3259,7 +3330,9 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         // Scanned pages that were recognized become searchable: unedited OCR words are
         // laid down as invisible text exactly over the scan.
         if (makeSearchable && !redactions.length && pageHits.length && pageHits.every((hit) => hit.ocr)) {
-          const words = pageHits.filter((hit) => hit.text && !hit.visualFallback && !convertedHere.has(hit.id));
+          const words = pageHits
+            .filter((hit) => hit.text && !hit.visualFallback && !convertedHere.has(hit.id))
+            .map((hit) => (cropShift.x || cropShift.y ? { ...hit, x: hit.x + cropShift.x, y: hit.y + cropShift.y } : hit));
           searchableWords += await drawInvisibleWords(targetPage, words, fonts);
         }
         for (const item of inks) {
@@ -3890,6 +3963,21 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         </aside>
 
         <section ref={viewportRef} className="relative min-h-0 min-w-0 touch-pan-x touch-pan-y overflow-auto p-3 pb-28 sm:p-6 lg:pb-6" aria-label="Page">
+          {uploadStage === "error" && !pages.length && (
+            <div data-ajn-open-failed="true" className="absolute inset-0 z-30 flex items-center justify-center bg-slate-50/95 p-4">
+              <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xl" role="alert">
+                <p className="text-base font-black text-slate-900">This file could not be opened</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{error || "This PDF could not be opened."}</p>
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+                  <button type="button" onClick={() => openAnotherInputRef.current?.click()} className="h-11 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white hover:bg-blue-700">Choose another file</button>
+                  {/damaged|repair/i.test(error) && <a href="/repair-pdf" className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50">Repair this PDF</a>}
+                  {/password/i.test(error) && <a href="/unlock-pdf" className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50">Unlock this PDF</a>}
+                  {file && !/damaged|password/i.test(error) && <button type="button" onClick={() => void openFile(file)} className="h-11 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50">Try again</button>}
+                </div>
+                <input ref={openAnotherInputRef} type="file" accept="application/pdf,.pdf" className="hidden" aria-label="Choose another PDF" onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; if (picked) void openFile(picked); }} />
+              </div>
+            </div>
+          )}
           <div className="mx-auto w-max">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-1 rounded-2xl border border-white/70 bg-white/80 px-2 py-1.5 shadow-sm backdrop-blur" style={{ width: frameWidth }}>
               <div className="flex items-center gap-1">
@@ -4049,7 +4137,7 @@ export default function PdfEditor({ initialFile, restore, onClose }: PdfEditorPr
         <div className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none]">{textFormatBar ?? imageBar ?? toolsRow}</div>
       </nav>
 
-      {(status || error) && <div role={error ? "alert" : "status"} aria-live="polite" className="pointer-events-none fixed left-1/2 top-[64px] z-[150] w-[min(92vw,560px)] -translate-x-1/2 lg:top-auto lg:bottom-4"><div className={`animate-[ajnPop_.16s_ease-out] rounded-2xl border px-4 py-2.5 text-xs font-semibold shadow-xl backdrop-blur-xl sm:text-sm ${error ? "border-red-200 bg-red-50/95 text-red-700" : "border-white/70 bg-white/90 text-slate-700"}`}><div className="flex items-center gap-2">{busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-600" /> : error ? <X className="h-4 w-4 shrink-0" /> : <Save className="h-4 w-4 shrink-0 text-emerald-600" />}<span className="min-w-0">{error || status}</span>{error ? <button type="button" aria-label="Dismiss error" onClick={() => setError("")} className="pointer-events-auto ml-auto rounded-lg p-1 hover:bg-red-100"><X className="h-4 w-4" /></button> : !busy && <button type="button" aria-label="Dismiss" onClick={() => setStatus("")} className="pointer-events-auto ml-auto rounded-lg p-1 hover:bg-slate-100"><X className="h-3.5 w-3.5" /></button>}</div></div></div>}
+      {(status || error) && !(uploadStage === "error" && !pages.length) && <div role={error ? "alert" : "status"} aria-live="polite" className="pointer-events-none fixed left-1/2 top-[64px] z-[150] w-[min(92vw,560px)] -translate-x-1/2 lg:top-auto lg:bottom-4"><div className={`animate-[ajnPop_.16s_ease-out] rounded-2xl border px-4 py-2.5 text-xs font-semibold shadow-xl backdrop-blur-xl sm:text-sm ${error ? "border-red-200 bg-red-50/95 text-red-700" : "border-white/70 bg-white/90 text-slate-700"}`}><div className="flex items-center gap-2">{busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-600" /> : error ? <X className="h-4 w-4 shrink-0" /> : <Save className="h-4 w-4 shrink-0 text-emerald-600" />}<span className="min-w-0">{error || status}</span>{error ? <button type="button" aria-label="Dismiss error" onClick={() => setError("")} className="pointer-events-auto ml-auto rounded-lg p-1 hover:bg-red-100"><X className="h-4 w-4" /></button> : !busy && <button type="button" aria-label="Dismiss" onClick={() => setStatus("")} className="pointer-events-auto ml-auto rounded-lg p-1 hover:bg-slate-100"><X className="h-3.5 w-3.5" /></button>}</div></div></div>}
     </div>
   );
 }

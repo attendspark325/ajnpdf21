@@ -1,5 +1,6 @@
+import { formatUpdated, pageUpdatedIso } from '../config/pageDates';
 import { Link } from 'react-router-dom';
-import { SITE_CONFIG } from '../config/site';
+import { SITE_CONFIG, TOOLS_LIST } from '../config/site';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 
@@ -27,7 +28,7 @@ export default function PrivacyPolicyPage() {
     <>
       <SeoHead
         title="Privacy Policy | AJN PDF"
-        description="Read how AJN PDF processes PDF files locally with zero uploads, and how cookies and future advertising or analytics work."
+        description="How AJN PDF processes your files in your browser without uploads, what the site stores on your device, and how ads, visit counts and Premium payments work."
         path="/privacy-policy"
         breadcrumbs={breadcrumbs}
       />
@@ -38,7 +39,7 @@ export default function PrivacyPolicyPage() {
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 mb-2">
           Privacy Policy
         </h1>
-        <p className="text-sm text-gray-500 mb-6">Last updated: {SITE_CONFIG.lastUpdated}</p>
+        <p className="text-sm text-gray-500 mb-6">Last updated: {formatUpdated(pageUpdatedIso('/privacy-policy'))}</p>
 
         {/* Table of Contents */}
         <nav
@@ -64,8 +65,8 @@ export default function PrivacyPolicyPage() {
           <p>
             Welcome to {SITE_CONFIG.name} ({SITE_CONFIG.domain}). Your privacy matters to us. This
             Privacy Policy explains in plain English what information is processed when you visit
-            our website, how our free browser-based PDF tools treat your documents, and how
-            advertising or analytics cookies work when enabled.
+            our website, how our browser-based PDF tools treat your documents, what is stored on
+            your device, and how advertising, visit counts and optional Premium payments work.
           </p>
 
           <section id="local-processing" className="scroll-mt-24">
@@ -73,9 +74,9 @@ export default function PrivacyPolicyPage() {
               1. Local browser processing (no file uploads)
             </h2>
             <p className="mb-3">
-              Every PDF and image tool on {SITE_CONFIG.name}—including Merge PDF, Split PDF,
-              Compress PDF, JPG to PDF, PDF to JPG, and Text to PDF—runs completely locally inside
-              your web browser on your own computer, tablet, or phone.
+              All {TOOLS_LIST.length} PDF and image tools on {SITE_CONFIG.name}, including Edit PDF,
+              Sign PDF, Merge, Split, Compress, OCR, Batch PDF and Translate PDF, run inside your web
+              browser on your own computer, tablet, or phone.
             </p>
             <p>
               <strong>Your PDF and image files are never uploaded, transmitted, or stored</strong>{' '}
@@ -84,6 +85,25 @@ export default function PrivacyPolicyPage() {
               result directly to your Downloads folder. Because we never receive your files, we
               cannot view, copy, share, or recover any document you process.
             </p>
+            <ul className="list-disc pl-5 mt-3 space-y-2">
+              <li>
+                <strong>Edit PDF recovery copy:</strong> while you edit, Edit PDF keeps a copy of
+                the open document and your changes in your browser&apos;s IndexedDB storage on your
+                device, so you can continue after a crash or a closed tab. It never leaves your
+                device. It is removed when you download the edited file, discard your changes, or
+                clear this site&apos;s data in your browser settings.
+              </li>
+              <li>
+                <strong>Translate PDF:</strong> uses the translator built into Google Chrome on
+                your device. Chrome may download a language pack from Google the first time; the
+                text you translate is not sent to us.
+              </li>
+              <li>
+                <strong>OCR, fonts and other tool files:</strong> the text-recognition language
+                data, fonts and program files the tools need are downloaded from our own website,
+                like the pages themselves. No file of yours is sent with them.
+              </li>
+            </ul>
           </section>
 
           <section id="data-collected" className="scroll-mt-24">
@@ -94,7 +114,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Log data:</strong> Like most websites, our hosting provider automatically
+                <strong>Log data:</strong> Like most websites, our hosting provider (Vercel) automatically
                 records standard server log information when your browser requests a webpage, such
                 as your IP address, browser type and version, operating system, referring URL, pages
                 visited, and date/time stamps. Log data is used solely for security, abuse
@@ -110,10 +130,13 @@ export default function PrivacyPolicyPage() {
                 for full details.
               </li>
               <li>
-                <strong>Analytics:</strong> We do not currently run third-party analytics tracking on
-                this site. We may add privacy-friendly analytics in the future and will update this
-                policy before doing so. Any future analytics will never inspect your PDF or image
-                files.
+                <strong>Visit counts:</strong> We do not use third-party analytics such as Google
+                Analytics. When switched on, our own counter records which page was opened and, when
+                a tool finishes, the tool name and the number of files and pages processed. Only
+                daily totals are saved, not who made them: no cookies, no IP address and nothing from
+                your files. Your IP address is used briefly to block abuse and is not saved with the
+                counts. The totals are kept for about 13 months in our Upstash Redis database and
+                used only to see which tools people use.
               </li>
               <li>
                 <strong>Contact inquiries:</strong> If you email us at{' '}
@@ -134,14 +157,13 @@ export default function PrivacyPolicyPage() {
               3. Google AdSense and the DoubleClick cookie
             </h2>
             <p className="mb-3">
-              Ads are not currently active on {SITE_CONFIG.name}. To help keep the tools free
-              without registration or paywalls, we plan to use Google AdSense. When ads are enabled
-              on this site, advertisements may appear in designated editorial areas (never on file
-              upload, processing, result, or error screens):
+              To keep the tools free without registration, {SITE_CONFIG.name} shows ads from Google
+              AdSense. Ads appear in set areas of the pages, never on file upload, processing, result,
+              or error screens. Premium members see no ads:
             </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                When ads are enabled on this site, third-party vendors, including Google, may use
+                Third-party vendors, including Google, may use
                 cookies—including the DoubleClick advertising cookie—to serve ads based on a user’s
                 prior visits to this website or other websites on the internet.
               </li>
@@ -181,7 +203,8 @@ export default function PrivacyPolicyPage() {
               4. Third-party vendors and service providers
             </h2>
             <p>
-              Apart from our web hosting infrastructure and, when ads are enabled on this site,
+              Apart from our web hosting provider (Vercel), our databases (Upstash Redis for visit
+              totals; Google Cloud Firestore for Premium records) and, when ads are enabled on this site,
               Google AdSense (and any Google-certified ad partners enabled through AdSense), and,
               only for Premium buyers, Google Firebase Authentication and Razorpay (section 5), we do
               not sell, rent, or trade personal information to third parties. External ad networks
@@ -283,7 +306,8 @@ export default function PrivacyPolicyPage() {
             <h2 className="text-xl font-bold text-gray-900 mb-2.5">9. Data retention</h2>
             <p>
               Because PDF and image files are processed solely in your browser, we retain zero
-              uploaded document copies. Standard server security logs are rotated automatically by
+              uploaded document copies. The Edit PDF recovery copy stays on your device only, as
+              described in section 1. Standard server security logs are rotated automatically by
               our hosting provider on a short operational schedule. Any email support
               correspondence you send us is kept only as long as needed to resolve your request.
             </p>

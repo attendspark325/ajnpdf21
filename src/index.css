@@ -91,3 +91,8 @@ html.ajn-premium .google-auto-placed,
 html.ajn-premium .ajn-ad {
   display: none !important;
 }
+
+/* Cookie banner is pre-rendered; hide it at once when a choice is already saved. */
+html.ajn-consented [data-cookie-banner] {
+  display: none !important;
+}

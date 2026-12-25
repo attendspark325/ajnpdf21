@@ -8,8 +8,9 @@ export const SITE_CONFIG = {
   email: 'ajnpdf1@gmail.com',
   ownerName: 'Anjan Kumar',
   ownerLocation: 'India',
-  lastUpdated: 'December 4, 2026',
-  lastUpdatedIso: '2026-12-04',
+  /** Latest content change anywhere on the site; per-page dates are in pageDates.ts. */
+  lastUpdated: 'December 19, 2026',
+  lastUpdatedIso: '2026-12-19',
   adsensePublisherId: 'ca-pub-4495802176396975',
   /**
    * Manual ad units. Auto ads (switched on in the AdSense dashboard) work
@@ -300,12 +301,23 @@ export const TOOLS_LIST: ToolSummary[] = [
   },
 ];
 
+/**
+ * Premium is shown in navigation, the footer and the sitemap only when
+ * VITE_PREMIUM_ENABLED=true (set it once Razorpay and Firebase keys are live).
+ * Until then the pages still exist but are not linked or indexed, so visitors
+ * and reviewers never meet a "coming soon" page.
+ */
+const buildEnv: Record<string, string | undefined> =
+  (typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string | undefined> }).env) ||
+  (typeof process !== 'undefined' ? process.env : {});
+export const PREMIUM_PUBLIC = buildEnv.VITE_PREMIUM_ENABLED === 'true';
+
 export const NAV_LINKS = [
   { label: 'Home', path: '/' },
   { label: 'Blog', path: '/blog' },
   { label: 'About', path: '/about' },
   { label: 'Contact', path: '/contact' },
-  { label: 'Premium', path: '/pricing' },
+  ...(PREMIUM_PUBLIC ? [{ label: 'Premium', path: '/pricing' } as const] : []),
 ] as const;
 
 export const TRUST_ITEMS = [

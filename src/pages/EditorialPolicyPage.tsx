@@ -1,3 +1,4 @@
+import { formatUpdated, pageUpdatedIso } from '../config/pageDates';
 import { Link } from 'react-router-dom';
 import { SITE_CONFIG } from '../config/site';
 import { SeoHead } from '../components/SeoHead';
@@ -32,7 +33,7 @@ export default function EditorialPolicyPage() {
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 mb-2">
           Editorial Policy
         </h1>
-        <p className="text-sm text-gray-500 mb-6">Last updated: {SITE_CONFIG.lastUpdated}</p>
+        <p className="text-sm text-gray-500 mb-6">Last updated: {formatUpdated(pageUpdatedIso('/editorial-policy'))}</p>
 
         {/* Table of Contents */}
         <nav

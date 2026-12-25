@@ -27,7 +27,10 @@ export function hasConsent(category: ConsentCategory): boolean {
 }
 
 export function CookieBanner() {
-  const [visible, setVisible] = useState(false);
+  // Visible in the pre-built HTML so it paints with the page instead of after
+  // the JavaScript loads; the head script in index.html hides it right away for
+  // visitors who already chose, and the effect below removes it after loading.
+  const [visible, setVisible] = useState(true);
   const [showManage, setShowManage] = useState(false);
   const [advertising, setAdvertising] = useState(false);
   const [analytics, setAnalytics] = useState(false);
@@ -39,9 +42,7 @@ export function CookieBanner() {
 
     try {
       const saved = window.localStorage.getItem(COOKIE_CONSENT_STORAGE_KEY);
-      if (!saved) {
-        setVisible(true);
-      }
+      setVisible(!saved);
     } catch {
       setVisible(true);
     }
@@ -63,6 +64,7 @@ export function CookieBanner() {
       }
       setShowManage(true);
       setVisible(true);
+      document.documentElement.classList.remove('ajn-consented');
     };
 
     window.addEventListener('ajn-open-cookie-settings', handleOpenPreferences);
@@ -94,11 +96,13 @@ export function CookieBanner() {
     setAnalytics(allowAnalytics);
     setShowManage(false);
     setVisible(false);
+    document.documentElement.classList.add('ajn-consented');
   };
 
   return (
     <aside
       aria-label="Cookie preferences"
+      data-cookie-banner=""
       className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-gray-200 shadow-sm"
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3">

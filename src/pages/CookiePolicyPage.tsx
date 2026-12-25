@@ -1,3 +1,4 @@
+import { formatUpdated, pageUpdatedIso } from '../config/pageDates';
 import { Link } from 'react-router-dom';
 import { SITE_CONFIG } from '../config/site';
 import { SeoHead } from '../components/SeoHead';
@@ -31,7 +32,7 @@ export default function CookiePolicyPage() {
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 mb-2">
           Cookie Policy
         </h1>
-        <p className="text-sm text-gray-500 mb-6">Last updated: {SITE_CONFIG.lastUpdated}</p>
+        <p className="text-sm text-gray-500 mb-6">Last updated: {formatUpdated(pageUpdatedIso('/cookie-policy'))}</p>
 
         {/* Table of Contents */}
         <nav
@@ -82,26 +83,32 @@ export default function CookiePolicyPage() {
                   banner respects your decision across page loads. These do not track you across
                   other websites.
                 </p>
+                <p className="text-sm text-gray-600 mt-2">Other items the site keeps in your browser, only for the features you use:</p>
+                <ul className="text-sm text-gray-600 list-disc pl-5 mt-1 space-y-1">
+                  <li>Edit PDF recovery copy (IndexedDB): the open document and your changes, so you can continue after a closed tab. Removed when you download, discard, or clear site data.</li>
+                  <li><code>ajn_premium</code> and <code>ajn_signed_in</code> (localStorage): only if you sign in for Premium; remember your plan so ads stay off and limits stay raised.</li>
+                  <li>Google sign-in session (IndexedDB, set by Firebase Authentication): only if you sign in for Premium; removed when you sign out.</li>
+                </ul>
               </div>
 
               <div className="rounded-xl bg-gray-50 border border-gray-200 p-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-1">
-                  Analytics (Not active yet)
+                  Analytics (no cookies)
                 </h3>
                 <p className="text-sm text-gray-600">
-                  We do not currently run analytics cookies on this site. We may add
-                  privacy-friendly analytics in the future and will update this policy before doing
-                  so.
+                  We use no analytics cookies. Our own visit counter saves only daily totals of page
+                  views and tool uses, with no cookie or identifier. See the{' '}
+                  <Link to="/privacy-policy" className="text-brand hover:underline">Privacy Policy</Link>.
                 </p>
               </div>
 
               <div className="rounded-xl bg-gray-50 border border-gray-200 p-4">
                 <h3 className="text-base font-semibold text-gray-900 mb-1">
-                  Advertising cookies (Google AdSense — Not active yet)
+                  Advertising cookies (Google AdSense)
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Ads are not currently active on {SITE_CONFIG.name}. When ads are enabled on this
-                  site, Google AdSense and its partners may use cookies—including the DoubleClick
+                  {SITE_CONFIG.name} shows ads from Google AdSense (not to Premium members). Google
+                  AdSense and its partners may use cookies, including the DoubleClick
                   cookie—to serve relevant ads, cap how often you see an ad, and measure ad
                   performance, subject to your consent choices. Learn more in{' '}
                   <a

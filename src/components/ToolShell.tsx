@@ -1,3 +1,4 @@
+import { formatUpdated, pageUpdatedIso } from '../config/pageDates';
 import { Link } from 'react-router-dom';
 import { m } from 'framer-motion';
 import { Lock, AlertTriangle, X, ArrowRight, Check } from 'lucide-react';
@@ -13,12 +14,14 @@ import { ToolIcon } from './ToolIcon';
 interface ToolShellProps {
   tool: ToolContentData;
   path: string;
+  /** Working page kept out of search results (less-searched size presets). */
+  noindex?: boolean;
   error: { message: string; name?: string; details?: string; code?: string } | string | null;
   onClearError: () => void;
   children: React.ReactNode;
 }
 
-export function ToolShell({ tool, path, error, onClearError, children }: ToolShellProps) {
+export function ToolShell({ tool, path, noindex, error, onClearError, children }: ToolShellProps) {
   const relatedTools = TOOLS_LIST.filter((t) => t.id !== tool.id);
 
   const softwareSchema = {
@@ -63,6 +66,7 @@ export function ToolShell({ tool, path, error, onClearError, children }: ToolShe
         description={tool.seoDescription}
         path={path}
         breadcrumbs={breadcrumbs}
+        noindex={noindex}
         jsonLd={[softwareSchema, faqSchema]}
       />
 
@@ -75,7 +79,7 @@ export function ToolShell({ tool, path, error, onClearError, children }: ToolShe
             {tool.h1}
           </h1>
           <p className="mt-2 text-base sm:text-lg text-gray-600 max-w-2xl">{tool.subtitle}</p>
-          <p className="mt-1.5 text-xs text-gray-500">Last updated: {SITE_CONFIG.lastUpdated}</p>
+          <p className="mt-1.5 text-xs text-gray-500">Last updated: {formatUpdated(pageUpdatedIso(path, true))}</p>
         </div>
 
         {/* Main Interactive Tool Card */}

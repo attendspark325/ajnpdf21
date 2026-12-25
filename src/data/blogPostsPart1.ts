@@ -32,7 +32,7 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
   {
     slug: 'how-to-compress-a-pdf-to-under-100kb-without-losing-quality',
     title: 'How to Compress a PDF to Under 100KB Without Losing Quality',
-    seoTitle: 'Compress PDF Under 100KB Without Losing Quality | AJN PDF',
+    seoTitle: 'Why PDFs Exceed 100KB and How to Fix It: Guide | AJN PDF',
     seoDescription:
       'Learn practical steps to shrink bulky PDFs toward strict kilobyte upload limits while keeping text and signatures legible.',
     excerpt:
@@ -41,8 +41,8 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
     author: 'Anjan Kumar',
     publishedAt: 'November 25, 2026',
     publishedIso: '2026-11-25',
-    modifiedAt: 'November 28, 2026',
-    modifiedIso: '2026-11-28',
+    modifiedAt: 'December 19, 2026',
+    modifiedIso: '2026-12-19',
     readTime: '6 min read',
     relatedToolPath: '/compress-pdf-to-100kb',
     relatedToolName: 'Open Compress PDF to 100 KB',
@@ -76,23 +76,23 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
       {
         heading: 'Step 2: Choose Auto presets or a Manual Target Size in AJN PDF',
         paragraphs: [
-          'Next, open Compress PDF and select your trimmed document. Our client-side compressor processes files locally inside your browser tab by rendering each page onto an HTML5 Canvas with Mozilla’s pdf.js engine, encoding that canvas as a JPEG image, and placing the image into a fresh PDF container with pdf-lib. You can pick either Auto mode or Manual Target Size depending on how strict your upload limit is.',
-          'When an upload portal states a strict 100 KB or 200 KB cap, switch to Manual Target Size, enter your exact ceiling in KB or MB (for example, 95 KB to stay safely under 100 KB), and click Compress PDF. The local calibration engine tests rendering scales and JPEG quality to fit beneath your target while preserving as much visual clarity as possible. You can then open the built-in PDF preview at 100% zoom to confirm that names, dates, and reference numbers remain sharp.',
-          'If you prefer preset controls, Auto mode offers three tuned setups: Best Quality (1.5x scale at 88% JPEG quality) for official contracts and fine print, Balanced (1.0x scale at 72% JPEG quality) for everyday document sharing, and Maximum Compression (0.7x scale at 50% JPEG quality) for aggressive byte reduction on single-page or two-page scans.',
+          'Next, open Compress PDF and select your trimmed document. Our compressor works locally inside your browser tab: it first shrinks the photos and scans inside the file, and only if that is not enough for your target does it turn pages into JPEG images. You can pick either Auto mode or Manual Target Size depending on how strict your upload limit is.',
+          'When an upload portal states a strict 100 KB or 200 KB cap, switch to Manual Target Size, enter your exact ceiling in KB or MB (for example, 95 KB to stay safely under 100 KB), and click Compress PDF. The tool tries image sizes and JPEG quality until the file fits beneath your target while preserving as much visual clarity as possible. You can then open the built-in PDF preview at 100% zoom to confirm that names, dates, and reference numbers remain sharp.',
+          'If you prefer preset controls, Auto mode offers three setups: Best Quality for official contracts and fine print, Balanced for everyday sharing (both shrink only the images and keep text selectable), and Maximum Compression, which turns pages into images for the smallest possible file.',
         ],
       },
       {
         heading: 'Common mistakes that ruin readability or increase file size',
         paragraphs: [
-          'A frequent mistake is compressing an already-compressed file a second or third time. Once a page has been converted to a 0.7x JPEG image, running that output back through the same preset will not uncover hidden space—it only introduces additional JPEG block artifacts around letters. Always click Start over and test presets against your clean original file.',
+          'A frequent mistake is compressing an already-compressed file a second or third time. Once the images in a file have been shrunk, running that output back through the same preset will not uncover hidden space—it only introduces additional JPEG block artifacts around letters. Always click Start over and test presets against your clean original file.',
           'Another mistake is photographing a paper page at an angle in dim indoor light before converting it to a PDF. Dark gray shadows and uneven lighting patterns across the background force the JPEG encoder to spend thousands of bytes describing background noise instead of the dark ink of the letters. Placing the paper under bright, even window light and cropping out the surrounding desk surface before generating the PDF yields a much smaller, cleaner file.',
-          'Finally, remember that pure vector text PDFs that are already under 100 KB rarely benefit from canvas-based compression. Because canvas compression replaces lightweight character codes with a full-page JPEG image, a tiny text-only PDF can actually grow larger when rasterized. AJN PDF guards against this automatically: if the newly generated byte array is equal to or larger than your original file, our tool discards the larger output and returns your original file unchanged with an informational notice.',
+          'Finally, remember that text-only PDFs that are already under 100 KB have almost nothing to compress: there are no photos to shrink, and turning their pages into images would make them larger. AJN PDF checks this automatically and returns your original file unchanged when the new one would not be smaller.',
         ],
       },
       {
         heading: 'Honest limitations to keep in mind before submitting',
         paragraphs: [
-          'Because our browser compressor works by rendering pages to JPEG images, text inside a compressed output file is no longer selectable or searchable with a cursor, and embedded hyperlinks are flattened. Always keep your original uncompressed PDF saved in your personal folder, and use the compressed copy specifically for the upload field that requires a small file.',
+          'If the tool had to turn pages into images to reach a very small target, the result screen tells you: text in that file is no longer selectable or searchable, and links stop working. Always keep your original uncompressed PDF saved in your personal folder, and use the compressed copy specifically for the upload field that requires a small file.',
           'In addition, a multi-page color brochure or a twenty-page scanned contract cannot physically fit into 100 KB without reducing resolution to the point where body text becomes illegible. A target under 100 KB is realistic for a one-page or two-page document with clean backgrounds, whereas longer multi-page scans generally require a portal limit in the megabyte range or must be split into separate parts.',
         ],
       },

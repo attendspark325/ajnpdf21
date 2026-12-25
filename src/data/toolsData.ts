@@ -43,7 +43,7 @@ const BASE_TOOLS_CONTENT: Record<'merge' | 'split' | 'compress' | 'jpg-to-pdf' |
     id: 'merge',
     seoTitle: 'Merge PDF Free Online – Combine PDFs | AJN PDF',
     seoDescription:
-      'Combine multiple PDF files into one document free in your browser. Reorder pages and merge privately without uploading.',
+      'Combine multiple PDF files into one document free in your browser. Drag to reorder files, merge privately and download with no watermark.',
     h1: 'Merge PDF',
     subtitle: 'Combine multiple PDFs into one clean document, ordered how you want.',
     whatIsHeading: 'What is Merge PDF and when do you need it',
@@ -146,7 +146,7 @@ const BASE_TOOLS_CONTENT: Record<'merge' | 'split' | 'compress' | 'jpg-to-pdf' |
     id: 'split',
     seoTitle: 'Split PDF Online Free – Extract Pages | AJN PDF',
     seoDescription:
-      'Extract specific page ranges or split a PDF into individual files privately in your browser. Download as PDF or ZIP.',
+      'Extract page ranges or split a PDF into separate files free in your browser. Choose pages from thumbnails and download as PDF or ZIP.',
     h1: 'Split PDF',
     subtitle: 'Preview pages and extract custom ranges, single pages, or fixed-size batches.',
     whatIsHeading: 'What is Split PDF and when do you need it',
@@ -255,8 +255,8 @@ const BASE_TOOLS_CONTENT: Record<'merge' | 'split' | 'compress' | 'jpg-to-pdf' |
     whatIsHeading: 'What is Compress PDF and when do you need it',
     whatIsParagraphs: [
       'Compress PDF reduces the byte size of image-heavy or scanned PDF documents so they fit within email attachment caps and online application portal limits. Phone camera scans, presentation exports, and high-DPI color documents often embed large uncompressed images that make a few pages weigh 15 MB or 30 MB.',
-      'You need a PDF compressor whenever an upload form rejects your file for exceeding a size limit, or when sending documents over slow mobile connections. AJN PDF provides two flexible modes: an Auto mode equipped with a Best Quality setup (1.5x scale, 88% JPEG quality for sharp text and contracts), Balanced (1.0x scale, 72% quality), and Maximum Compression (0.7x scale, 50% quality), as well as an exact Manual Target Size mode where you can enter any desired ceiling in KB or MB.',
-      'To shrink files reliably inside a web browser without calling an external server, our tool renders each page one at a time onto an HTML5 Canvas using pdf.js, encodes the canvas as a JPEG image with smart quality calibration, and places each compressed page image into a new PDF container at the original page dimensions using pdf-lib. If the newly built PDF is not smaller than your original file, the tool automatically discards the re-encoded version and returns your original bytes unchanged.',
+      'You need a PDF compressor whenever an upload form rejects your file for exceeding a size limit, or when sending documents over slow mobile connections. AJN PDF provides two modes: Auto, with Best Quality, Balanced and Maximum Compression presets, and Manual Target Size, where you enter the limit in KB or MB.',
+      'Best Quality and Balanced shrink only the photos and scans inside your PDF, in your browser. Text, drawings, links and form fields are left exactly as they are, so text stays selectable and searchable. Maximum Compression, and a Manual target that cannot be reached that way, turns each page into a JPEG image instead: the file gets much smaller, but its text can no longer be selected. If the new file is not smaller than the original, you get the original back unchanged.',
     ],
     howToHeading: 'How to compress a PDF in 4 steps',
     steps: [
@@ -288,27 +288,27 @@ const BASE_TOOLS_CONTENT: Record<'merge' | 'split' | 'compress' | 'jpg-to-pdf' |
     ],
     tipsHeading: 'Tips for reliable results',
     tips: [
-      'Use the Best Quality preset (1.5x scale, 88% quality) for important official paperwork, signed contracts, and certificates where maximum text sharpness is needed.',
+      'Use Best Quality for official paperwork, contracts and certificates: it keeps text sharp and selectable.',
       'When an upload portal specifies a strict cap (such as 200 KB or 1 MB), switch to Manual Target Size and enter the exact limit so the calibration engine targets that boundary.',
       'If you only need to submit a few pages from a long scanned PDF, remove the extra pages with Split PDF first—fewer pages lowers total file size immediately.',
       'Always keep your original uncompressed PDF file saved as a backup if you need selectable text or vector zooming later.',
     ],
     limitationsHeading: 'Limitations',
     limitations: [
-      'Text inside the compressed PDF becomes non-selectable and non-searchable because each page is rendered to a JPEG image canvas during compression.',
-      'Already-small, text-only PDFs (such as a 60 KB Word export with no photos) usually cannot be made smaller by canvas rasterization; when that happens, the tool returns your original file unchanged.',
-      'Hyperlinks, interactive form fields, bookmarks, and digital signatures are flattened when pages are converted into page images.',
+      'Text-only PDFs (such as a 60 KB Word export with no photos) have nothing to shrink with Best Quality or Balanced; the tool then returns your original file unchanged.',
+      'Maximum Compression, and Manual targets that need it, turn pages into images: text becomes non-selectable, and links, form fields, bookmarks and digital signatures are lost.',
+      'Digital signatures are no longer valid after any compression, because the file changes.',
       'Password-protected PDFs must be unlocked before compressing, and files larger than 100 MB are not accepted to prevent browser tabs from running out of memory.',
     ],
     problemsHeading: 'Common problems and fixes',
     problems: [
       {
         problem: 'Text inside the downloaded PDF cannot be highlighted or copied.',
-        fix: 'Browser-based compression works by rasterizing each page into a compressed JPEG image. Keep your original file for editing or text copying, and use the compressed copy specifically for size-limited uploads.',
+        fix: 'Maximum Compression (or a very small Manual target) turned the pages into images. Use Best Quality or Balanced instead, or a larger target, to keep the text.',
       },
       {
         problem: 'The result screen says my PDF is already well-optimized.',
-        fix: 'Pure vector text PDFs often weigh less than an equivalent JPEG image of the page. When re-encoding does not reduce byte size, AJN PDF returns your original PDF so you do not lose quality or gain size.',
+        fix: 'The file has no large images to shrink. AJN PDF returns your original PDF so you do not lose quality. Maximum Compression can still make it smaller if you do not need selectable text.',
       },
       {
         problem: 'Fine print looks blurry after using Maximum compression.',
@@ -317,9 +317,9 @@ const BASE_TOOLS_CONTENT: Record<'merge' | 'split' | 'compress' | 'jpg-to-pdf' |
     ],
     faqs: [
       {
-        question: 'Why does compressed output make text unselectable?',
+        question: 'Does compression keep my text selectable?',
         answer:
-          'To reduce file size reliably inside the browser without server software, each PDF page is rendered onto an HTML5 Canvas and encoded as a JPEG image before being placed into a new PDF.',
+          'Yes with Best Quality and Balanced: only the images are compressed. Maximum Compression turns each page into an image to get the smallest file, so its text is no longer selectable.',
       },
       {
         question: 'What happens if the compressed file turns out larger than my original?',
@@ -329,12 +329,12 @@ const BASE_TOOLS_CONTENT: Record<'merge' | 'split' | 'compress' | 'jpg-to-pdf' |
       {
         question: 'How do Auto mode and Manual Target Size work?',
         answer:
-          'Auto mode provides three presets: Best Quality (1.5x scale, 88% JPEG) for crisp text and official paperwork, Balanced (1.0x scale, 72% JPEG) for everyday sharing, and Maximum (0.7x scale, 50% JPEG) for tight upload caps. Manual mode lets you enter an exact target in KB or MB and calibrates page rendering to fit beneath that limit with the highest practical clarity.',
+          'Auto mode has three presets: Best Quality and Balanced shrink the images and keep the text, and Maximum turns pages into images for tight upload caps. Manual mode takes a target in KB or MB: it first tries to reach it by shrinking images only, and turns pages into images only if that is not enough.',
       },
       {
         question: 'Are my files sent to an external server during compression?',
         answer:
-          'No. Both pdf.js page rendering and pdf-lib document creation happen strictly inside your browser tab.',
+          'No. Every step, shrinking images or turning pages into images, happens inside your browser tab.',
       },
       {
         question: 'Can I stop compression partway through a long document?',
@@ -352,7 +352,7 @@ const BASE_TOOLS_CONTENT: Record<'merge' | 'split' | 'compress' | 'jpg-to-pdf' |
     id: 'jpg-to-pdf',
     seoTitle: 'JPG to PDF Converter Free Online | AJN PDF',
     seoDescription:
-      'Turn JPG, PNG, and WebP photos into a clean PDF in your browser. Reorder, rotate, and pick page size and margins.',
+      'Turn JPG, PNG, WebP and iPhone HEIC photos into a clean PDF in your browser. Reorder and rotate images, then pick page size and margins.',
     h1: 'JPG to PDF',
     subtitle: 'Turn JPG, PNG, and WebP images into a formatted, multi-page PDF document.',
     whatIsHeading: 'What is JPG to PDF and when do you need it',

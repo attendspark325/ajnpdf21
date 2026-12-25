@@ -15,16 +15,19 @@ const INK_COLORS = [
 ];
 
 const SCRIPT_FONTS = ['Dancing Script', 'Great Vibes', 'Caveat'] as const;
-const FONT_LINK_ID = 'ajn-signature-fonts';
+let scriptFontsRequested = false;
 
+/** Signature fonts are served from this site (no Google Fonts request), loaded only when the pad opens. */
 function ensureScriptFonts() {
-  if (typeof document === 'undefined' || document.getElementById(FONT_LINK_ID)) return;
-  const link = document.createElement('link');
-  link.id = FONT_LINK_ID;
-  link.rel = 'stylesheet';
-  link.href =
-    'https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Dancing+Script:wght@600&family=Great+Vibes&display=swap';
-  document.head.appendChild(link);
+  if (typeof document === 'undefined' || scriptFontsRequested) return;
+  scriptFontsRequested = true;
+  void Promise.all([
+    import('@fontsource/dancing-script/latin-600.css'),
+    import('@fontsource/great-vibes/latin-400.css'),
+    import('@fontsource/caveat/latin-600.css'),
+  ]).catch(() => {
+    scriptFontsRequested = false;
+  });
 }
 
 /** Crop transparent (or near-white, when makeWhiteTransparent) margins. */

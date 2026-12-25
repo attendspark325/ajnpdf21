@@ -37,7 +37,7 @@ export default function BlogListPage() {
     <>
       <SeoHead
         title="PDF Guides & Privacy Tips Blog | AJN PDF"
-        description="Practical guides for merging, splitting, compressing, and converting PDFs privately in your browser."
+        description="Practical guides to merging, splitting, compressing, converting and signing PDFs in your browser, with tips for phones and strict upload limits."
         path="/blog"
         breadcrumbs={breadcrumbs}
         jsonLd={blogSchema}

@@ -4,7 +4,7 @@ import type { ToolContentData } from './toolsData';
 export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' | 'translate', ToolContentData> = {
   repair: {
     id: 'repair',
-    seoTitle: 'Repair PDF Online Free – Fix Damaged or Corrupted PDF Files | AJN PDF',
+    seoTitle: 'Repair PDF Online Free – Fix Damaged PDFs | AJN PDF',
     seoDescription:
       'Fix PDFs that will not open, show errors or have a broken structure. Free, private PDF repair that runs in your browser with no upload.',
     h1: 'Repair PDF',
@@ -97,9 +97,9 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' |
   },
   compare: {
     id: 'compare',
-    seoTitle: 'Compare PDF Online Free – Find Differences Between Two PDFs | AJN PDF',
+    seoTitle: 'Compare PDF Files Online Free – Find Changes | AJN PDF',
     seoDescription:
-      'Compare two versions of a PDF and see every added and removed word, highlighted side by side. Free, private, no upload.',
+      'Compare two versions of a PDF and see every word that was added or removed, highlighted side by side. Free, private and nothing is uploaded.',
     h1: 'Compare PDF',
     subtitle: 'See exactly which words changed between two versions of a document.',
     whatIsHeading: 'What Compare PDF does',
@@ -142,7 +142,7 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' |
   },
   batch: {
     id: 'batch',
-    seoTitle: 'Batch PDF Online Free – Compress, Watermark or Number Many PDFs at Once | AJN PDF',
+    seoTitle: 'Batch PDF – Compress or Watermark Many PDFs Free | AJN PDF',
     seoDescription:
       'Process many PDFs at once: compress, watermark, add page numbers, rotate or password-protect them, then download one ZIP. Free for 5 files, private.',
     h1: 'Batch PDF',
@@ -186,7 +186,7 @@ export const NEW_TOOLS_CONTENT: Record<'repair' | 'crop' | 'compare' | 'batch' |
   },
   translate: {
     id: 'translate',
-    seoTitle: 'Translate PDF Online Free – Private, On-Device PDF Translation | AJN PDF',
+    seoTitle: 'Translate PDF Free – Private, On-Device | AJN PDF',
     seoDescription:
       'Translate the text of a PDF between English, Hindi, Telugu, Tamil and 20 more languages using the translator built into Chrome. No upload.',
     h1: 'Translate PDF',

@@ -5,7 +5,7 @@
  *   (WhatsApp, Files, Gmail...) and hands it to the tools page.
  * Files people process are never cached or sent anywhere by this worker.
  */
-const VERSION = 'ajn-v3';
+const VERSION = 'ajn-v4';
 const PAGE_CACHE = `${VERSION}-pages`;
 const ASSET_CACHE = `${VERSION}-assets`;
 const SHARE_CACHE = 'ajn-share';
@@ -95,15 +95,15 @@ self.addEventListener('fetch', (event) => {
   // Never touch APIs, admin, analytics or ads.
   if (url.origin === self.location.origin && (url.pathname.startsWith('/api/') || url.pathname.includes('admin'))) return;
 
-  const isFont = url.origin === 'https://fonts.gstatic.com' || url.origin === 'https://fonts.googleapis.com';
-  if (url.origin !== self.location.origin && !isFont) return;
+  // Only this site's own files are cached (fonts included; none come from other sites).
+  if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request));
     return;
   }
   // Hashed build assets and the self-hosted OCR engine/language files never change in place.
-  if (isFont || url.pathname.startsWith('/assets/') || url.pathname.startsWith('/ocr/') || url.pathname.startsWith('/pdfjs/')) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/ocr/') || url.pathname.startsWith('/pdfjs/')) {
     event.respondWith(cacheFirst(request));
   }
 });

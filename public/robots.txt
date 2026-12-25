@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+# Server endpoints (sign-in, payments, counters) are not pages.
+Disallow: /api/
 
 Sitemap: https://www.ajnpdf.com/sitemap.xml

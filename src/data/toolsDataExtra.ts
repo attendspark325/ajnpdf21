@@ -17,9 +17,9 @@ type ExtraId =
 export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
   edit: {
     id: 'edit',
-    seoTitle: 'Edit PDF Text Online Free – Change Any Text, Even Scans | AJN PDF',
+    seoTitle: 'Edit PDF Online Free – Change Any Text | AJN PDF',
     seoDescription:
-      'Edit the existing text in any PDF free in your browser: tap a word and type. Scanned pages and tables work too with built-in OCR. No upload, no sign-up, works on mobile.',
+      'Edit the existing text in any PDF free in your browser: tap a word and type. Works on scanned pages with built-in OCR. No upload, no sign-up.',
     h1: 'Edit PDF',
     subtitle: 'Tap any text and type to change it, even on scanned pages. No converting to Word, nothing uploaded.',
     whatIsHeading: 'What Edit PDF does and when you need it',
@@ -438,7 +438,7 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
 
   'resize-image': {
     id: 'resize-image',
-    seoTitle: 'Resize Image to 20KB, 50KB, 100KB Free – Photo Size Reducer | AJN PDF',
+    seoTitle: 'Resize Image to KB Online Free – 20KB, 50KB | AJN PDF',
     seoDescription:
       'Reduce a photo or signature to an exact size like 20 KB, 50 KB or 100 KB for exam and job application forms. Set pixel size too. Free, private, in your browser.',
     h1: 'Resize Image to KB',
@@ -489,7 +489,7 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
   },
   'fill-form': {
     id: 'fill-form',
-    seoTitle: 'Fill PDF Form Online Free – Type Into Fillable PDFs | AJN PDF',
+    seoTitle: 'Fill PDF Form Online Free – Fillable PDFs | AJN PDF',
     seoDescription:
       'Fill in fillable PDF forms free in your browser: text boxes, checkboxes, radio buttons and dropdowns. Lock answers if needed. No upload, works on mobile.',
     h1: 'Fill PDF Form',
@@ -543,7 +543,7 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
 
   scan: {
     id: 'scan',
-    seoTitle: 'Scan to PDF Online Free – Phone Camera to Clean PDF | AJN PDF',
+    seoTitle: 'Scan to PDF Online Free – Phone Photos to PDF | AJN PDF',
     seoDescription:
       'Turn phone photos of documents into a clean PDF. Enhance, black & white scan look, rotate and reorder pages. Free, in your browser, nothing uploaded.',
     h1: 'Scan to PDF',
@@ -596,7 +596,7 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
 
   protect: {
     id: 'protect',
-    seoTitle: 'Protect PDF with Password Free – AES-256 Encryption | AJN PDF',
+    seoTitle: 'Password Protect PDF Free – AES-256 | AJN PDF',
     seoDescription:
       'Add a password to a PDF free with strong AES-256 encryption, and control printing, copying and editing. Runs in your browser — the file is never uploaded.',
     h1: 'Protect PDF',
@@ -649,9 +649,9 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
 
   unlock: {
     id: 'unlock',
-    seoTitle: 'Unlock PDF – Remove PDF Password Free (Known Password) | AJN PDF',
+    seoTitle: 'Unlock PDF Free – Remove a Known Password | AJN PDF',
     seoDescription:
-      'Remove the password from a PDF you can open: enter the password once and save an unlocked copy. Also removes print and copy restrictions. Private, in your browser.',
+      'Remove the password from a PDF you can open and save an unlocked copy. Also lifts print and copy limits. Free and private, in your browser.',
     h1: 'Unlock PDF',
     subtitle: 'Enter the password once and save a copy that opens without it.',
     whatIsHeading: 'What Unlock PDF does and when you need it',
@@ -701,7 +701,7 @@ export const EXTRA_TOOLS_CONTENT: Record<ExtraId, ToolContentData> = {
   },
   ocr: {
     id: 'ocr',
-    seoTitle: 'OCR PDF Online Free – Make Scanned PDFs Searchable (Hindi, Telugu) | AJN PDF',
+    seoTitle: 'OCR PDF Online Free – Hindi, Telugu & English | AJN PDF',
     seoDescription:
       'Turn scanned PDFs and photos into searchable, copyable text. English, Hindi, Telugu, Tamil, Kannada, Marathi and Bengali. Free, private, runs in your browser.',
     h1: 'OCR PDF',

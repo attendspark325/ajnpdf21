@@ -1,14 +1,14 @@
 import fs from 'node:fs/promises';
 import { SIZE_PAGES } from '../src/data/sizePages';
 import path from 'node:path';
-import { CANONICAL_ORIGIN, SITE_CONFIG, TOOLS_LIST, toCanonicalUrl } from '../src/config/site';
+import { CANONICAL_ORIGIN, SITE_CONFIG, TOOLS_LIST, toCanonicalUrl, PREMIUM_PUBLIC } from '../src/config/site';
 import { BLOG_POSTS } from '../src/data/blogPosts';
 
 const EXPECTED_ROUTES = [
   '/',
   '/tools',
   ...TOOLS_LIST.map((tool) => tool.path),
-  ...SIZE_PAGES.map((page) => page.path),
+  ...SIZE_PAGES.filter((page) => page.indexable).map((page) => page.path),
   '/blog',
   ...BLOG_POSTS.map((post) => `/blog/${post.slug}`),
   '/about',
@@ -19,7 +19,7 @@ const EXPECTED_ROUTES = [
   '/cookie-policy',
   '/editorial-policy',
   '/sitemap',
-  '/pricing',
+  ...(PREMIUM_PUBLIC ? ['/pricing'] : []),
   '/refund-policy',
 ];
 
@@ -29,15 +29,27 @@ async function checkSitemap() {
     process.exit(1);
   }
 
-  const publicSitemapPath = path.resolve(process.cwd(), 'public', 'sitemap.xml');
-  const distSitemapPath = path.resolve(process.cwd(), 'dist', 'sitemap.xml');
-  const xml = await fs.readFile(publicSitemapPath, 'utf-8');
-  const distXml = await fs.readFile(distSitemapPath, 'utf-8');
-
-  if (xml !== distXml) {
-    console.error('Sitemap mismatch: dist/sitemap.xml does not match public/sitemap.xml');
+  // sitemap.xml is an index; read every group sitemap it lists (public and dist must match).
+  const readBoth = async (file: string) => {
+    const pub = await fs.readFile(path.resolve(process.cwd(), 'public', file), 'utf-8');
+    const dist = await fs.readFile(path.resolve(process.cwd(), 'dist', file), 'utf-8');
+    if (pub !== dist) {
+      console.error(`Sitemap mismatch: dist/${file} does not match public/${file}`);
+      process.exit(1);
+    }
+    return pub;
+  };
+  const indexXml = await readBoth('sitemap.xml');
+  if (!indexXml.includes('<sitemapindex')) {
+    console.error('Sitemap error: sitemap.xml must be a sitemap index');
     process.exit(1);
   }
+  const childFiles = [...indexXml.matchAll(/<loc>https:\/\/www\.ajnpdf\.com\/([^<]+)<\/loc>/g)].map((m) => m[1].trim());
+  if (childFiles.length !== 3) {
+    console.error('Sitemap error: expected 3 group sitemaps in the index, found', childFiles);
+    process.exit(1);
+  }
+  const xml = (await Promise.all(childFiles.map(readBoth))).join('\n');
 
   if (/https?:\/\/ajnpdf\.com/i.test(xml)) {
     console.error('Sitemap error: non-www ajnpdf.com URL found in sitemap.xml');

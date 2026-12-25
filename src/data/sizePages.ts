@@ -11,8 +11,81 @@ export interface SizePage {
   kb: number;
   label: string;
   path: string;
+  /** Only the most-searched sizes are indexed; the rest work the same but carry noindex. */
+  indexable: boolean;
   content: ToolContentData;
 }
+
+interface SizeDetail {
+  /** What this size is typically asked for, in plain words. */
+  context: string;
+  /** A worked example with real arithmetic. */
+  example: string;
+  /** What quality to expect at this size. */
+  quality: string;
+  tips: string[];
+  faq: { question: string; answer: string };
+}
+
+/**
+ * Size-specific guidance for the indexed pages. The figures are arithmetic
+ * (budget per page), not measured results, and are worded as such.
+ */
+const COMPRESS_DETAILS: Record<number, SizeDetail> = {
+  100: {
+    context: 'A 100 KB cap usually means one document per upload: a single certificate, an ID proof or a one-page form. It is one of the tightest limits in common use.',
+    example: 'Worked example: a two-page scanned certificate has about 50 KB per page at 100 KB. That is enough for clear black text, but not for a full-color photo of each page, so scanning in grayscale makes the biggest difference.',
+    quality: 'Expect clean, readable text on one or two pages. Photos and color backgrounds will lose detail. If your PDF was created on a computer (not scanned), it is often already under 100 KB.',
+    tips: ['Upload one page per file where the form allows it; 100 KB for one page looks much better than 100 KB for three.', 'Crop away the dark border around phone scans before compressing; it wastes most of the budget.'],
+    faq: { question: 'Why is my one-page scan still over 100 KB?', answer: 'Color phone photos of a page are often 2–4 MB. The tool shrinks the image until it fits; if text gets too soft, scan again in grayscale or with better light and try again.' },
+  },
+  200: {
+    context: 'A 200 KB limit fits short documents: a mark sheet with two or three pages, an ID proof with front and back, or a signed form.',
+    example: 'Worked example: three scanned pages at 200 KB leave about 65 KB per page. Text stays readable; small print such as serial numbers is where you will notice the reduction first.',
+    quality: 'Good for text scans up to about three pages. A computer-made PDF with a few photos usually fits while keeping its text selectable, because only the photos are shrunk.',
+    tips: ['Put the front and back of an ID card on one page with Merge or Organize first; one page compresses better than two half-empty ones.', 'Check small numbers (roll numbers, dates) in the preview before you upload.'],
+    faq: { question: 'Will my PDF still have selectable text at 200 KB?', answer: 'If the file was made on a computer and its size comes from photos, yes: the tool shrinks only the photos first. Scanned documents are images already, so nothing changes there.' },
+  },
+  500: {
+    context: 'A 500 KB limit is common for applications that want several supporting documents in one file, such as KYC packs, admission documents or job applications.',
+    example: 'Worked example: an eight-page application at 500 KB has about 60 KB per page, similar to the 200 KB limit for three pages. A twenty-page bundle gets only about 25 KB per page, which is tight for scans.',
+    quality: 'Comfortable for up to about eight scanned pages. Longer bundles fit, but scanned pages will look soft; remove pages the form does not ask for.',
+    tips: ['Order the pages the way the form lists the documents; reviewers look for them in that order.', 'If the bundle mixes photos and text pages, compress the photo-heavy pages more by splitting them out first.'],
+    faq: { question: 'My bundle is 30 pages. Can it fit under 500 KB?', answer: 'Only at low quality if every page is a scan. Check whether the form allows several files, or keep only the pages it asks for.' },
+  },
+  1024: {
+    context: 'A 1 MB limit is typical for email attachments sent through strict mail servers, HR onboarding uploads and many online forms.',
+    example: 'Worked example: a 15-page report at 1 MB has about 68 KB per page. A computer-made report with charts and a few photos usually fits with text still selectable.',
+    quality: 'Most documents fit with good quality. Scanned bundles of more than about 20 pages start to look soft at 1 MB.',
+    tips: ['Try Best Quality on the main Compress PDF page first; for many reports it already gets under 1 MB without turning pages into images.', 'Large slide exports often contain huge photos; 1 MB is usually enough once they are shrunk.'],
+    faq: { question: 'Is 1 MB here 1,000,000 bytes or 1,048,576 bytes?', answer: 'The target uses 1 MB = 1,024 KB = 1,048,576 bytes. If a site counts 1 MB as 1,000,000 bytes, set the target to 0.95 MB.' },
+  },
+};
+
+const RESIZE_DETAILS: Record<number, SizeDetail> = {
+  20: {
+    context: 'A 20 KB limit is mostly used for signature images and for very small photos on application forms.',
+    example: 'Worked example: a signature cropped to about 400 × 150 pixels fits easily under 20 KB. A full phone photo of a signature (4000 × 3000 pixels) does not, so the tool shrinks the pixel size as well.',
+    quality: 'Signatures stay crisp at this size if they are cropped tightly. A face photo at 20 KB looks noticeably soft; check whether the form asks for a larger photo limit.',
+    tips: ['Crop the signature closely before resizing; white space around it costs size without adding detail.', 'Sign with a thick dark pen; thin, light strokes fade first when an image is made small.'],
+    faq: { question: 'Should my signature be JPG or PNG at 20 KB?', answer: 'Most forms ask for JPG. This tool saves JPG (or WebP), which is far smaller than PNG for the same picture.' },
+  },
+  50: {
+    context: 'A 50 KB limit is the classic size for passport-style photos on application forms, often together with a pixel size such as 200 × 230.',
+    example: 'Worked example: a 200 × 230 pixel photo has 46,000 pixels, which fits under 50 KB at high JPEG quality. A full-size phone photo has about 12 million pixels, so it must be shrunk in pixel size too.',
+    quality: 'Faces look clear when the photo is cropped to head and shoulders. If the form gives pixel dimensions, enter them so the size budget goes into the right number of pixels.',
+    tips: ['Enter the exact width and height the form gives; without them the tool keeps the original proportions.', 'A plain light background compresses better and is what most photo rules ask for.'],
+    faq: { question: 'The form needs 20–50 KB. Which target should I use?', answer: 'Use about 45 KB. That stays under the upper limit even on sites that count 1 KB as 1,000 bytes, and well above the minimum.' },
+  },
+  100: {
+    context: 'A 100 KB limit is common for profile photos, ID card photos and pictures of small documents.',
+    example: 'Worked example: at 100 KB a 1000 × 750 pixel photo keeps good detail. A photo of a full A4 document needs more pixels to keep small text readable, so it may look soft at this size.',
+    quality: 'Good for photos of people and small cards. For photos of documents with small text, use Compress PDF or Scan to PDF instead, which are made for pages.',
+    tips: ['For a document photo, crop to the page edges first; the background takes up a surprising share of the size.', 'If the result looks soft, set a smaller pixel width: fewer pixels at the same size look sharper.'],
+    faq: { question: 'My photo is 3 MB. Will 100 KB look bad?', answer: 'For a face or a card it usually looks fine, because the pixel size is reduced too. For small printed text, check the result before you upload it.' },
+  },
+};
+
 
 const fmt = (kb: number) => (kb >= 1024 ? `${kb / 1024} MB` : `${kb} KB`);
 const slug = (kb: number) => (kb >= 1024 ? `${kb / 1024}mb` : `${kb}kb`);
@@ -46,6 +119,7 @@ function imageUseCase(kb: number): string {
 
 function compressContent(kb: number): ToolContentData {
   const size = fmt(kb);
+  const detail = COMPRESS_DETAILS[kb];
   return {
     id: 'compress',
     seoTitle: `Compress PDF to ${size} Online Free – Exact Size | AJN PDF`,
@@ -53,7 +127,11 @@ function compressContent(kb: number): ToolContentData {
     h1: `Compress PDF to ${size}`,
     subtitle: `Shrink any PDF to ${size} or less with the best quality that fits — set up and ready to go.`,
     whatIsHeading: `When you need a PDF under ${size}`,
-    whatIsParagraphs: [
+    whatIsParagraphs: detail ? [
+      `This page is preset to a ${size} target. ${detail.context}`,
+      detail.example,
+      detail.quality,
+    ] : [
       `Upload forms often reject a document that is even a few kilobytes over the limit. This page is preset to a ${size} target: open your PDF, press Compress, and the tool tests quality levels on your own device until the file fits under ${size} with the sharpest pages possible.`,
       `A ${size} limit is typical for ${compressUseCase(kb)}. As a rule of thumb, ${size} holds ${pageEstimate(kb)}. Photos and color scans take far more space than black text, so a document full of photos needs a stronger reduction to fit.`,
       `Your file never leaves your browser. That matters for exactly the kind of documents people compress to a fixed size: identity proofs, certificates, bank statements and signed forms.`,
@@ -73,13 +151,15 @@ function compressContent(kb: number): ToolContentData {
     tipsHeading: `Tips for getting under ${size}`,
     tips: [
       `Set the target slightly below the limit, for example ${fmt(Math.max(10, Math.round(kb * 0.95)))} for a ${size} limit, because some portals count kilobytes differently.`,
-      'Remove pages the form does not need with Organize PDF before compressing; fewer pages means better quality per page.',
-      'Scan text documents in black and white rather than color; they compress far smaller and stay sharp.',
-      'If the result is too blurry, split the document and upload the parts separately if the form allows it.',
+      ...(detail?.tips ?? [
+        'Remove pages the form does not need with Organize PDF before compressing; fewer pages means better quality per page.',
+        'Scan text documents in black and white rather than color; they compress far smaller and stay sharp.',
+        'If the result is too blurry, split the document and upload the parts separately if the form allows it.',
+      ]),
     ],
     limitationsHeading: 'Limitations',
     limitations: [
-      'Compression works by converting pages to optimized images, so text in the compressed PDF is not selectable.',
+      'The tool first shrinks only the images, which keeps text selectable. If that cannot reach the target, pages are turned into images and their text is no longer selectable; the result screen says which happened.',
       `Very long documents may not fit under ${size} at readable quality; the result screen tells you when the target could not be reached.`,
       'Password-protected PDFs must be unlocked first with Unlock PDF.',
     ],
@@ -90,6 +170,7 @@ function compressContent(kb: number): ToolContentData {
       { problem: 'The portal still says the file is too large.', fix: 'Some sites count 1 KB as 1,000 bytes. Set the target 3–5% lower and try again.' },
     ],
     faqs: [
+      ...(detail ? [detail.faq] : []),
       { question: `Can every PDF be compressed to ${size}?`, answer: `Most short documents can. Long, photo-heavy files may need pages removed to fit under ${size} while staying readable.` },
       { question: 'Is my PDF uploaded?', answer: 'No. Compression happens entirely in your browser on your own device.' },
       { question: 'Will the text still be readable?', answer: 'The tool always picks the highest quality that fits, and you can preview the result before downloading.' },
@@ -101,14 +182,19 @@ function compressContent(kb: number): ToolContentData {
 
 function resizeContent(kb: number): ToolContentData {
   const size = fmt(kb);
+  const detail = RESIZE_DETAILS[kb];
   return {
     id: 'resize-image',
-    seoTitle: `Resize Image to ${size} Online Free – Photo & Signature | AJN PDF`,
+    seoTitle: `Resize Image to ${size} Online Free | AJN PDF`,
     seoDescription: `Reduce a photo or signature to under ${size} for online forms. Target preset, optional exact pixel size, best quality kept. Private, in your browser.`,
     h1: `Resize Image to ${size}`,
     subtitle: `Get a photo or signature under ${size} in one step, at the best quality that fits.`,
     whatIsHeading: `When you need an image under ${size}`,
-    whatIsParagraphs: [
+    whatIsParagraphs: detail ? [
+      `This page is preset to ${size}. ${detail.context}`,
+      detail.example,
+      detail.quality,
+    ] : [
       `Online applications are strict about image size. This page is preset to ${size}: choose your photo or signature and the tool finds the highest JPEG quality that keeps the file under ${size}, shrinking the pixel size only if it has to.`,
       `A ${size} limit is common for ${imageUseCase(kb)}. A phone photo is usually 2–5 MB, so it needs a big reduction; doing it with a quality slider is trial and error, while a fixed target gets it right in one go.`,
       'Everything happens in your browser. Your photo and signature are never uploaded, which matters for images that will be used on identity and application documents.',
@@ -128,9 +214,11 @@ function resizeContent(kb: number): ToolContentData {
     tipsHeading: 'Tips for accepted uploads',
     tips: [
       `Aim slightly below the limit, for example ${fmt(Math.max(2, Math.round(kb * 0.95)))} for ${size}, to allow for sites that count kilobytes as 1,000 bytes.`,
-      'Crop the photo first so your face or signature fills the frame; the file size then goes into the detail that matters.',
-      'Use a plain, light background for passport-style photos.',
-      'For signatures, sign with a dark pen on white paper and photograph it in good light.',
+      ...(detail?.tips ?? [
+        'Crop the photo first so your face or signature fills the frame; the file size then goes into the detail that matters.',
+        'Use a plain, light background for passport-style photos.',
+        'For signatures, sign with a dark pen on white paper and photograph it in good light.',
+      ]),
     ],
     limitationsHeading: 'Limitations',
     limitations: [
@@ -145,6 +233,7 @@ function resizeContent(kb: number): ToolContentData {
       { problem: 'My image is already smaller than the target.', fix: 'It is re-saved at the best quality that fits, which is safe to upload.' },
     ],
     faqs: [
+      ...(detail ? [detail.faq] : []),
       { question: `Can I get exactly ${size}?`, answer: `The tool gets as close as possible below ${size}, normally within a few hundred bytes.` },
       { question: 'Are my photos uploaded?', answer: 'No. Resizing happens on your device inside the browser.' },
       { question: 'Does it work with iPhone photos?', answer: 'Yes. HEIC photos are converted to JPG automatically first.' },
@@ -163,6 +252,7 @@ export const SIZE_PAGES: SizePage[] = [
     kb,
     label: fmt(kb),
     path: `/compress-pdf-to-${slug(kb)}`,
+    indexable: kb in COMPRESS_DETAILS,
     content: compressContent(kb),
   })),
   ...RESIZE_SIZES.map((kb) => ({
@@ -170,6 +260,7 @@ export const SIZE_PAGES: SizePage[] = [
     kb,
     label: fmt(kb),
     path: `/resize-image-to-${slug(kb)}`,
+    indexable: kb in RESIZE_DETAILS,
     content: resizeContent(kb),
   })),
 ];

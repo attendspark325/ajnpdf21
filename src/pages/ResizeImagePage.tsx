@@ -17,6 +17,7 @@ const ACCEPT = `image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp,${HEIC_ACC
 export interface ResizePreset {
   kb: number;
   path: string;
+  indexable?: boolean;
   content: ToolContentData;
 }
 
@@ -98,7 +99,7 @@ export default function ResizeImagePage({ preset }: { preset?: ResizePreset } = 
   };
 
   return (
-    <ToolShell tool={preset ? preset.content : TOOLS_CONTENT['resize-image']} path={preset ? preset.path : '/resize-image-to-kb'} error={runner.error} onClearError={() => runner.setError(null)}>
+    <ToolShell tool={preset ? preset.content : TOOLS_CONTENT['resize-image']} path={preset ? preset.path : '/resize-image-to-kb'} noindex={preset ? preset.indexable === false : false} error={runner.error} onClearError={() => runner.setError(null)}>
       {runner.stage === 'processing' && <ProcessingProgress progress={runner.progress} label={runner.label} onCancel={runner.cancel} />}
       {runner.stage === 'done' && runner.result && meta && (
         <ResultSuccessCard

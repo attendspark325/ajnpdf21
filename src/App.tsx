@@ -78,8 +78,8 @@ export const routes: RouteRecord[] = [
       ...SIZE_PAGES.map((p) => ({
         path: p.path.slice(1),
         ...(p.kind === 'compress'
-          ? page(() => import('./pages/CompressPdfPage'), 'default', { sizePreset: { kb: p.kb, path: p.path, content: p.content } })
-          : page(() => import('./pages/ResizeImagePage'), 'default', { preset: { kb: p.kb, path: p.path, content: p.content } })),
+          ? page(() => import('./pages/CompressPdfPage'), 'default', { sizePreset: { kb: p.kb, path: p.path, indexable: p.indexable, content: p.content } })
+          : page(() => import('./pages/ResizeImagePage'), 'default', { preset: { kb: p.kb, path: p.path, indexable: p.indexable, content: p.content } })),
       })),
       { path: 'blog', ...page(() => import('./pages/BlogListPage')) },
       {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from 'framer-motion';
 import { Menu, X, ChevronDown } from 'lucide-react';
-import { NAV_LINKS, SITE_CONFIG, TOOL_GROUPS, TOOLS_LIST } from '../config/site';
+import { NAV_LINKS, PREMIUM_PUBLIC, SITE_CONFIG, TOOL_GROUPS, TOOLS_LIST } from '../config/site';
 import { CookieBanner } from './CookieBanner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { ToolIcon } from './ToolIcon';
@@ -332,7 +332,7 @@ function LayoutShell({ children }: { children?: React.ReactNode }) {
                     ))}
                     <div className="pt-3 px-1 flex gap-2">
                       <NavLink to="/tools" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-semibold text-brand flex items-center justify-center">All tools</NavLink>
-                      <NavLink to="/account" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-medium text-gray-700 flex items-center justify-center">Account</NavLink>
+                      {PREMIUM_PUBLIC && <NavLink to="/account" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-medium text-gray-700 flex items-center justify-center">Account</NavLink>}
                       <NavLink to="/sitemap" className="flex-1 min-h-[44px] rounded-xl bg-gray-50 text-sm font-medium text-gray-700 flex items-center justify-center">Sitemap</NavLink>
                     </div>
                   </div>
@@ -477,16 +477,20 @@ function LayoutShell({ children }: { children?: React.ReactNode }) {
                         Blog
                       </Link>
                     </li>
-                    <li>
-                      <Link to="/pricing" className="text-gray-600 hover:text-brand transition-colors rounded">
-                        Premium &amp; pricing
-                      </Link>
-                    </li>
-                    <li>
-                      <Link to="/account" className="text-gray-600 hover:text-brand transition-colors rounded">
-                        Your account
-                      </Link>
-                    </li>
+                    {PREMIUM_PUBLIC && (
+                      <>
+                        <li>
+                          <Link to="/pricing" className="text-gray-600 hover:text-brand transition-colors rounded">
+                            Premium &amp; pricing
+                          </Link>
+                        </li>
+                        <li>
+                          <Link to="/account" className="text-gray-600 hover:text-brand transition-colors rounded">
+                            Your account
+                          </Link>
+                        </li>
+                      </>
+                    )}
                   </ul>
                 </div>
 

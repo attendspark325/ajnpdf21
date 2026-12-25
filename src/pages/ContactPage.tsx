@@ -102,7 +102,7 @@ export default function ContactPage() {
     <>
       <SeoHead
         title="Contact AJN PDF – Support & Feedback"
-        description="Contact AJN PDF for support, bug reports, editorial corrections, or privacy questions."
+        description="Contact AJN PDF for help with a PDF tool, bug reports, privacy questions or editorial corrections. We usually reply within two business days."
         path="/contact"
         breadcrumbs={breadcrumbs}
         jsonLd={contactSchema}
@@ -313,7 +313,7 @@ export default function ContactPage() {
                   type="submit"
                   className="min-h-[48px] px-6 py-3 rounded-xl bg-brand text-white font-semibold text-sm shadow-sm hover:bg-brand-hover active:bg-brand-pressed transition-colors"
                 >
-                  Send message
+                  Open email app
                 </button>
                 <a
                   href={buildGmailComposeUrl()}

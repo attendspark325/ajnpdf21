@@ -6,7 +6,7 @@ import { Breadcrumbs } from '../components/Breadcrumbs';
 import { FaqAccordion } from '../components/FaqAccordion';
 import { FREE_LIMITS, PREMIUM_LIMITS } from '../premium/limits';
 import { usePremium, type PlanId } from '../premium/PremiumContext';
-import { SITE_CONFIG } from '../config/site';
+import { PREMIUM_PUBLIC, SITE_CONFIG } from '../config/site';
 
 const PLANS: Array<{ id: PlanId; name: string; price: string; period: string; note: string }> = [
   { id: 'month', name: '30-day pass', price: '₹49', period: 'for 30 days', note: 'One payment. Does not renew.' },
@@ -82,6 +82,7 @@ export default function PricingPage() {
         description="AJN PDF stays free. Premium passes (₹49 for 30 days, ₹399 for a year) add bigger files, bigger batches, no ads and priority support."
         path="/pricing"
         breadcrumbs={breadcrumbs}
+        noindex={!PREMIUM_PUBLIC}
       />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 pb-12">
@@ -133,7 +134,7 @@ export default function PricingPage() {
                 className="min-h-[44px] rounded-xl bg-brand text-white text-sm font-semibold hover:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 transition-colors"
               >
                 {(busy === plan.id || checking) && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />}
-                {!available ? 'Coming soon' : user ? `Buy ${plan.name}` : 'Sign in with Google to buy'}
+                {!ready || checking ? `Buy ${plan.name}` : !available ? 'Not available yet' : user ? `Buy ${plan.name}` : 'Sign in with Google to buy'}
               </button>
             </section>
           ))}

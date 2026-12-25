@@ -1,3 +1,4 @@
+import { PREMIUM_PUBLIC } from '../src/config/site.js';
 export interface CmsFaqItem {
   question: string;
   answer: string;
@@ -86,7 +87,7 @@ export const ALLOWED_INTERNAL_ROUTES = new Set<string>([
   '/cookie-policy',
   '/editorial-policy',
   '/sitemap',
-  '/pricing',
+  ...(PREMIUM_PUBLIC ? ['/pricing'] : []),
   '/refund-policy',
 ]);
 

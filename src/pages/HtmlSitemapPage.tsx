@@ -1,3 +1,4 @@
+import { pageUpdatedIso } from '../config/pageDates';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -14,7 +15,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { SITE_CONFIG, TOOLS_LIST, toCanonicalUrl } from '../config/site';
+import { SITE_CONFIG, TOOLS_LIST, toCanonicalUrl, PREMIUM_PUBLIC } from '../config/site';
 import { BLOG_POSTS } from '../data/blogPosts';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs } from '../components/Breadcrumbs';
@@ -40,7 +41,7 @@ const COMPANY_LINKS: SitemapEntry[] = [
       'Main dashboard featuring all six client-side PDF tools, privacy overview, and latest tutorial guides.',
     category: 'company',
     badge: 'Landing Page',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/'),
     changefreq: 'weekly',
     priority: '1.0',
   },
@@ -51,7 +52,7 @@ const COMPANY_LINKS: SitemapEntry[] = [
       'Who builds and maintains AJN PDF, how local browser processing works, and technical limits.',
     category: 'company',
     badge: 'Transparency',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/about'),
     changefreq: 'monthly',
     priority: '0.6',
   },
@@ -62,7 +63,7 @@ const COMPANY_LINKS: SitemapEntry[] = [
       'Reach us by email or contact form for technical support, bug reports, or guide corrections.',
     category: 'company',
     badge: 'Support',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/contact'),
     changefreq: 'monthly',
     priority: '0.6',
   },
@@ -73,7 +74,7 @@ const COMPANY_LINKS: SitemapEntry[] = [
       'Practical tutorials on PDF compression, mobile merging, image conversion, and document privacy.',
     category: 'company',
     badge: `${BLOG_POSTS.length} Guides`,
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/blog'),
     changefreq: 'weekly',
     priority: '0.8',
   },
@@ -87,7 +88,7 @@ const LEGAL_LINKS: SitemapEntry[] = [
       'How local browser processing protects your files, server log data, cookies, and user privacy rights.',
     category: 'legal',
     badge: 'Policy',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/privacy-policy'),
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -98,7 +99,7 @@ const LEGAL_LINKS: SitemapEntry[] = [
       'Acceptable use, copyright responsibility, local execution disclaimers, and governing law.',
     category: 'legal',
     badge: 'Terms',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/terms-of-service'),
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -109,7 +110,7 @@ const LEGAL_LINKS: SitemapEntry[] = [
       'As-is tool output, no professional legal advice, and document verification recommendations.',
     category: 'legal',
     badge: 'Notice',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/disclaimer'),
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -117,10 +118,10 @@ const LEGAL_LINKS: SitemapEntry[] = [
     label: 'Cookie Policy',
     path: '/cookie-policy',
     description:
-      'Necessary local storage preferences, optional future advertising cookies, and consent controls.',
+      'What the site stores in your browser, advertising cookies, and your consent choices.',
     category: 'legal',
     badge: 'Cookies',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/cookie-policy'),
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -131,7 +132,7 @@ const LEGAL_LINKS: SitemapEntry[] = [
       'How our guides are written, verified against our live tool code, corrected, and separated from ads.',
     category: 'legal',
     badge: 'Standards',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/editorial-policy'),
     changefreq: 'monthly',
     priority: '0.5',
   },
@@ -141,20 +142,24 @@ const LEGAL_LINKS: SitemapEntry[] = [
     description: 'How Premium passes are delivered, cancelled and refunded.',
     category: 'legal',
     badge: 'Payments',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/refund-policy'),
     changefreq: 'monthly',
     priority: '0.4',
   },
-  {
-    label: 'Premium & Pricing',
-    path: '/pricing',
-    description: 'Optional passes for bigger files, bigger batches, no ads and priority support.',
-    category: 'company',
-    badge: 'Premium',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
-    changefreq: 'monthly',
-    priority: '0.6',
-  },
+  ...(PREMIUM_PUBLIC
+    ? [
+        {
+          label: 'Premium & Pricing',
+          path: '/pricing',
+          description: 'Optional passes for bigger files, bigger batches, no ads and priority support.',
+          category: 'company',
+          badge: 'Premium',
+          lastmod: pageUpdatedIso('/pricing'),
+          changefreq: 'monthly',
+          priority: '0.6',
+        } as SitemapEntry,
+      ]
+    : []),
   {
     label: 'HTML Sitemap',
     path: '/sitemap',
@@ -162,7 +167,7 @@ const LEGAL_LINKS: SitemapEntry[] = [
       'Complete interactive directory and XML feed index of all public pages on AJN PDF.',
     category: 'legal',
     badge: 'Index',
-    lastmod: SITE_CONFIG.lastUpdatedIso,
+    lastmod: pageUpdatedIso('/sitemap'),
     changefreq: 'weekly',
     priority: '0.5',
   },
@@ -174,7 +179,7 @@ const TOOL_ENTRIES: SitemapEntry[] = TOOLS_LIST.map((tool) => ({
   description: tool.description,
   category: 'tools',
   badge: 'Client-Side Tool',
-  lastmod: SITE_CONFIG.lastUpdatedIso,
+  lastmod: pageUpdatedIso(tool.path, true),
   changefreq: 'weekly',
   priority: '0.9',
 }));
@@ -319,7 +324,7 @@ export default function HtmlSitemapPage() {
     <>
       <SeoHead
         title="Sitemap – All Tools, Guides & Policies | AJN PDF"
-        description="Browse the complete directory of all 27 public PDF tools, blog guides, company information, and legal policies on AJN PDF."
+        description={`Every page on AJN PDF in one place: all ${TOOLS_LIST.length} free PDF tools, size presets, how-to guides from the blog, company information and legal policies.`}
         path="/sitemap"
         breadcrumbs={breadcrumbs}
         jsonLd={{

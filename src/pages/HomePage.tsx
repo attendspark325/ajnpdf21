@@ -107,6 +107,7 @@ export default function HomePage() {
     '@type': 'Organization',
     name: SITE_CONFIG.name,
     url: toCanonicalUrl('/'),
+    logo: toCanonicalUrl('/icon-512.png'),
     email: SITE_CONFIG.email,
     ...(activeSocialLinks.length > 0 ? { sameAs: activeSocialLinks } : {}),
   };
@@ -127,7 +128,7 @@ export default function HomePage() {
   return (
     <>
       <SeoHead
-        title="AJN PDF – Free Online PDF Tools"
+        title="AJN PDF – Free Online PDF Tools: Edit, Merge, Compress"
         description="Edit, sign, merge, split, compress and convert PDFs free in your browser. Files never leave your device, with no signup required."
         path="/"
         breadcrumbs={[{ name: 'Home', path: '/' }]}

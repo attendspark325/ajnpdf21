@@ -33,7 +33,7 @@ export default function AboutPage() {
     <>
       <SeoHead
         title="About AJN PDF – Private Browser PDF Toolkit"
-        description="Learn how AJN PDF processes PDF files locally inside your browser without uploading documents to any server."
+        description="AJN PDF is a free set of PDF tools that run inside your browser. Learn who builds it, how files stay on your device and how the site is funded."
         path="/about"
         breadcrumbs={breadcrumbs}
         jsonLd={pageSchema}

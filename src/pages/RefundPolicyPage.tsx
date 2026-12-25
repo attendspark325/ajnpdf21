@@ -1,10 +1,9 @@
+import { formatUpdated, pageUpdatedIso } from '../config/pageDates';
 import { Link } from 'react-router-dom';
 import { SITE_CONFIG } from '../config/site';
 import { SeoHead } from '../components/SeoHead';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 
-/** Date of this policy's text; change it whenever the policy changes. */
-const POLICY_DATE = 'December 18, 2026';
 
 export default function RefundPolicyPage() {
   const breadcrumbs = [
@@ -24,7 +23,7 @@ export default function RefundPolicyPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-12">
         <Breadcrumbs items={breadcrumbs} />
         <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-gray-900 mb-2">Refund and Cancellation Policy</h1>
-        <p className="text-sm text-gray-500 mb-6">Last updated: {POLICY_DATE}</p>
+        <p className="text-sm text-gray-500 mb-6">Last updated: {formatUpdated(pageUpdatedIso('/refund-policy'))}</p>
 
         <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 sm:p-8 space-y-8 text-gray-700 leading-relaxed">
           <section id="what-you-buy" className="scroll-mt-24">

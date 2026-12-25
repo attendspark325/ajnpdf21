@@ -24,6 +24,19 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
       <script>
+      /* Until the page's scripts are ready, keep a file dropped on an upload box
+         (instead of the browser opening it); the upload box picks it up on load. */
+      (function () {
+        function zone(e) { return !window.__ajnHydrated && e.target && e.target.closest && e.target.closest('[data-ajn-dropzone]'); }
+        document.addEventListener('dragover', function (e) { if (zone(e)) e.preventDefault(); }, true);
+        document.addEventListener('drop', function (e) {
+          if (!zone(e)) return;
+          e.preventDefault();
+          window.__ajnEarlyDrop = Array.prototype.slice.call(e.dataTransfer.files || []);
+        }, true);
+      })();
+      </script>
+      <script>
       /* Respect the visitor's advertising choice before any ad request is made:
          without consent for advertising, AdSense serves non-personalized ads only. */
       (function () {
@@ -31,6 +44,8 @@
         try {
           var c = JSON.parse(localStorage.getItem('ajn_pdf_cookie_consent') || 'null');
           personalized = !!(c && c.advertising === true);
+          /* A choice is already saved: hide the pre-rendered cookie banner before it paints. */
+          if (c) document.documentElement.classList.add('ajn-consented');
         } catch (e) {}
         window.adsbygoogle = window.adsbygoogle || [];
         window.adsbygoogle.requestNonPersonalizedAds = personalized ? 0 : 1;
